@@ -56,7 +56,7 @@ bool EventManager::FireEvent(EventPtr& p_event)
 	if (findListener != m_eventMap.end())
 	{
 		const auto& eventListenerList = findListener->second;
-		for (EventListener listener : eventListenerList)
+		for (const EventListener& listener : eventListenerList)
 		{
 			listener(p_event);
 			sucess = true;
