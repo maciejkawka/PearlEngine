@@ -2,7 +2,7 @@
 		 
 #include "Core/Windowing/GLWindow.h"
 #include "GLFW/glfw3.h"
-#include "Core/Utils/Logger.h"
+#include "Core/Utils/ILogger.h"
 #include "Core/Events/EventManager.h"
 #include "Core/Events/WindowEvents.h"
 #include "Core/Events/InputEvents.h"

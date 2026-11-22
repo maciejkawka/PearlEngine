@@ -4,7 +4,7 @@
 #include "Physics/Actor/IActor.h"
 #include "Physics/Impl/ConvertUtils.h"
 
-#include "Core/Utils/Logger.h"
+#include "Core/Utils/ILogger.h"
 
 #include "PhysX/PxPhysicsAPI.h"
 #include "Physics/Impl/PhysFactory.h"

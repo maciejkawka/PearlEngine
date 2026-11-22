@@ -2,7 +2,7 @@
 
 #include"Renderer/Core/LowRenderer.h"
 #include"Renderer/OpenGL/GLContext.h"
-#include"Core/Utils/Logger.h"
+#include "Core/Utils/ILogger.h"
 
 #include"glad/glad.h"
 #include"GLFW/glfw3.h"

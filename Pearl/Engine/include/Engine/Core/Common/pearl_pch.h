@@ -37,7 +37,7 @@
 
 
 // Other
-#include "Core/Utils/Logger.h"
+#include "Core/Utils/ILogger.h"
 #include "Core/Utils/Assert.h"
 #include "Core/Utils/StringUtils.h"
 #include "Core/Utils/PathUtils.h"

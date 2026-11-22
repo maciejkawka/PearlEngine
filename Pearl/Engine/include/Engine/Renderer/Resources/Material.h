@@ -4,7 +4,7 @@
 #include"Renderer/Resources/Cubemap.h"
 
 #include "Core/Utils/ISerializable.h"
-#include "Core/Utils/Logger.h"
+#include "Core/Utils/ILogger.h"
 #include "Core/Utils/Assert.h"
 
 #include<vector>

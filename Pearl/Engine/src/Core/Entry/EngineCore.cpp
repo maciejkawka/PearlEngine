@@ -14,6 +14,9 @@
 #include "Core/Threading/JobSystem.h"
 #include "Core/Resources/ResourceDatabase.h"
 #include "Core/Resources/ResourceSystem.h"
+#include "Core/Windowing/Window.h"
+#include "Core/Windowing/WindowContext.h"
+#include "Core/Windowing/WindowSettings.h"
 #include "Core/Windowing/GLWindow.h"
 
 #include "Renderer/Core/DeferRenderFrontend.h"
@@ -165,6 +168,11 @@ namespace PrCore {
 
 			PrSystems::Register<IWindow, GLWindow>(context, windowSettings);
 		}
+		else
+		{
+			PRLOG_ERROR("Cannot open graphic config file: {0}", GraphicConfig);
+			return false;
+		}
 
 		//-----------------------
 		// Init Renderer System
@@ -234,6 +242,11 @@ namespace PrCore {
 
 			PrSystems::Register<PrRenderer::IRenderFrontend, PrRenderer::DeferRenderFrontend>(rendererSettings);
 		}
+		else
+		{
+			PRLOG_ERROR("Cannot open renderer config file: {0}", RendererConfig);
+			return false;
+		}
 
 		//-----------------------
 		// Init Physics System
@@ -293,7 +306,11 @@ namespace PrCore {
 	{
 		//-----------------------
 		// PreFrame
-		float deltaTime = PrSystems::Get<Utils::Clock>()->GetUnscaledDeltaTime();
+		auto pClock = PrSystems::Get<Utils::Clock>();
+		auto pWindow = PrSystems::Get<IWindow>();
+		auto pRenderer = PrSystems::Get<PrRenderer::IRenderFrontend>();
+
+		float deltaTime = pClock->GetUnscaledDeltaTime();
 
 		//-----------------------
 		// Frame Update
@@ -301,7 +318,7 @@ namespace PrCore {
 		//-----------------------
 		// Input and Window Update 
 		PrSystems::Get<PrCore::InputManager>()->ResetFlags();
-		PrSystems::Get<IWindow>()->PollEvents();
+		pWindow->PollEvents();
 
 		//-----------------------
 		// Context Update
@@ -348,12 +365,12 @@ namespace PrCore {
 
 		//-----------------------
 		// Renderer Update
-		auto pRenderer = PrSystems::Get<PrRenderer::IRenderFrontend>();
+		auto pRendererBackend = pRenderer->GetRendererBackend();
 		pRenderer->BuildFrame();
-		pRenderer->GetRendererBackend()->PreparePipeline();
-		PrSystems::Get<PrRenderer::IRenderFrontend>()->GetRendererBackend()->Render();
-		PrSystems::Get<PrRenderer::IRenderFrontend>()->GetRendererBackend()->PostRender();
-		PrSystems::Get<IWindow>()->SwapBuffers();
+		pRendererBackend->PreparePipeline();
+		pRendererBackend->Render();
+		pRendererBackend->PostRender();
+		pWindow->SwapBuffers();
 		pRenderer->PrepareFrame();
 
 		//-----------------------
@@ -366,7 +383,7 @@ namespace PrCore {
 
 		//-----------------------
 		// Post Frame
-		PrSystems::Get<Utils::Clock>()->Tick();
+		pClock->Tick();
 
 		return !m_context->ShouldClose();
 	}

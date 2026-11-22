@@ -4,7 +4,7 @@
 #include <initializer_list>
 #include <string>
 
-#include "Core/Utils/Logger.h"
+#include "Core/Utils/ILogger.h"
 
 namespace PrRenderer {
 
