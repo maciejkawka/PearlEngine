@@ -5,41 +5,44 @@
 
 using namespace PrCore;
 
-EventManager::EventManager() :
-	m_activeQueue(0)
-{}
-
-bool EventManager::AddListener(const EventListener& p_listener, EventType p_type)
+EventManager::EventManager()
 {
-	auto& eventListenerList = m_eventMap[p_type];
+}
 
-	for (auto& eventListener : eventListenerList)
+EventManager::~EventManager()
+{
+	size_t leftListeners = 0;
+	for (auto& [type, channel] : m_channels)
 	{
-		if (p_listener == eventListener)
+		for (auto& listener : channel.listeners)
 		{
-			uint32_t type = p_type;
-			PRLOG_WARN("Multiple listener in eventType: {0}", type);
-			return false;
+			if (listener.alive)
+				leftListeners++;
+
+			if (listener.destroy)
+				listener.destroy(listener.stub);
 		}
 	}
 
-	eventListenerList.push_back(p_listener);
-	return true;
+	if (leftListeners > 0)
+	{
+		PRLOG_WARN("EventManager destroyed with {0} listener(s) still subscribed. Missing Unsubscribe/UnsubscribeAll call.", leftListeners);
+	}
 }
 
-bool EventManager::RemoveListener(const EventListener& p_listener, EventType p_type)
+bool EventManager::Unsubscribe(ListenerID p_id)
 {
-	auto findListener = m_eventMap.find(p_type);
-	if (findListener != m_eventMap.end())
+	if (p_id == InvalidListenerID)
+		return false;
+
+	for (auto& [type, channel] : m_channels)
 	{
-		auto& eventListeners = findListener->second;
-		for (auto it = eventListeners.cbegin(); it!= eventListeners.cend(); ++it)
+		for (auto& listener : channel.listeners)
 		{
-			if (p_listener == *it)
+			if (listener.alive && listener.id == p_id)
 			{
-				eventListeners.erase(it);
-				if (eventListeners.empty())
-					m_eventMap.erase(p_type);
+				KillListener(channel, listener);
+				CleanListeners(channel);
 				return true;
 			}
 		}
@@ -48,56 +51,120 @@ bool EventManager::RemoveListener(const EventListener& p_listener, EventType p_t
 	return false;
 }
 
-bool EventManager::FireEvent(EventPtr& p_event)
+void EventManager::UnsubscribeAll(const void* p_owner)
 {
-	bool sucess = false;
-
-	auto findListener = m_eventMap.find(p_event->GetType());
-	if (findListener != m_eventMap.end())
+	for (auto& [type, channel] : m_channels)
 	{
-		const auto& eventListenerList = findListener->second;
-		for (const EventListener& listener : eventListenerList)
+		bool removed = false;
+		for (auto& listener : channel.listeners)
 		{
-			listener(p_event);
-			sucess = true;
+			if (listener.alive && listener.owner == p_owner)
+			{
+				KillListener(channel, listener);
+				removed = true;
+			}
 		}
 
+		if (removed)
+			CleanListeners(channel);
 	}
-
-	return sucess;
 }
 
-bool EventManager::QueueEvent(EventPtr& p_event)
+ListenerID EventManager::AddListener(EventTypeID p_type, const Listener& p_listener)
 {
-	auto findListener = m_eventMap.find(p_event->GetType());
-	if (findListener != m_eventMap.end())
+	auto& channel = m_channels[p_type];
+
+	// Same object + same member handler is subscribed only once.
+	if (p_listener.tag != nullptr)
 	{
-		m_eventQueue[m_activeQueue].push_back(p_event);
-		return true;
+		for (const auto& listener : channel.listeners)
+		{
+			if (listener.alive && listener.owner == p_listener.owner && listener.tag == p_listener.tag)
+			{
+				PRLOG_WARN("Event handler already subscribed for this object, ignoring the second Subscribe");
+				return InvalidListenerID;
+			}
+		}
+	}
+
+	Listener listener = p_listener;
+	listener.id = m_nextListenerID++;
+	if (m_nextListenerID == InvalidListenerID)
+		m_nextListenerID = 1;
+
+	channel.listeners.push_back(listener);
+	return listener.id;
+}
+
+bool EventManager::RemoveMemberListener(EventTypeID p_type, const void* p_owner, const void* p_tag)
+{
+	auto findChannel = m_channels.find(p_type);
+	if (findChannel == m_channels.end())
+		return false;
+
+	auto& channel = findChannel->second;
+	for (auto& listener : channel.listeners)
+	{
+		if (listener.alive && listener.owner == p_owner && listener.tag == p_tag)
+		{
+			KillListener(channel, listener);
+			CleanListeners(channel);
+			return true;
+		}
 	}
 
 	return false;
 }
 
-void EventManager::Update()
+void EventManager::KillListener(Channel& p_channel, Listener& p_listener)
 {
-	auto queueToProcess = m_activeQueue;
-	m_activeQueue = (++m_activeQueue) % EVENTQUEUE_NUM;
-	m_eventQueue[m_activeQueue].clear();
+	// The listener is only marked as dead. It is erased (and a lambda freed) in Compact,
+	// once no dispatch of this channel is running - the handler may be executing right now.
+	p_listener.alive = false;
+	p_channel.needsCompact = true;
+}
 
-	while (!m_eventQueue[queueToProcess].empty())
+void EventManager::CleanListeners(Channel& p_channel)
+{
+	if (p_channel.dispatchDepth > 0 || !p_channel.needsCompact)
+		return;
+
+	auto& listeners = p_channel.listeners;
+	auto newEnd = std::remove_if(listeners.begin(), listeners.end(), [](const Listener& p_listener)
 	{
-		auto eventToProcess = m_eventQueue[queueToProcess].front();
-		m_eventQueue[queueToProcess].pop_front();
+		if (p_listener.alive)
+			return false;
 
-		auto eventType = eventToProcess->GetType();
+		if (p_listener.destroy)
+			p_listener.destroy(p_listener.stub);
+		return true;
+	});
 
-		auto findListener = m_eventMap.find(eventType);
-		if (findListener != m_eventMap.end())
-		{
-			auto& eventListeners = findListener->second;
-			for (auto& listener : eventListeners)
-				listener(eventToProcess);
-		}
+	listeners.erase(newEnd, listeners.end());
+	p_channel.needsCompact = false;
+}
+
+void EventManager::Dispatch(EventTypeID p_type, const void* p_event)
+{
+	auto findChannel = m_channels.find(p_type);
+	if (findChannel == m_channels.end())
+		return;
+
+	// References to unordered_map elements stay valid when handlers subscribe to new event types.
+	auto& channel = findChannel->second;
+
+	channel.dispatchDepth++;
+
+	// Listeners added during dispatch are not called for this event.
+	const size_t listenersCount = channel.listeners.size();
+	for (size_t i = 0; i < listenersCount; ++i)
+	{
+		// Copy: a handler may subscribe and reallocate the vector.
+		const Listener listener = channel.listeners[i];
+		if (listener.alive)
+			listener.call(listener.stub, p_event);
 	}
+
+	channel.dispatchDepth--;
+	CleanListeners(channel);
 }

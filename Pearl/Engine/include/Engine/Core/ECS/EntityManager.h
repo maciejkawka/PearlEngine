@@ -5,8 +5,6 @@
 #include "Core/Utils/NonCopyable.h"
 #include "Core/Utils/ISerializable.h"
 
-#include"Core/Events/Event.h"
-
 #include <vector>
 #include <bitset>
 #include <queue>
@@ -16,6 +14,10 @@ namespace PrCore {
 
 	class EntityManager;
 	class EntityViewer;
+	class ParentComponent;
+
+	template<class Component> struct ComponentAddedEvent;
+	template<class Component> struct ComponentRemovedEvent;
 
 	class Entity {
 	public:
@@ -407,7 +409,8 @@ namespace PrCore {
 		Entity ConstructEntityonIndex(uint32_t p_index);
 
 		//For Hierarchical Vector
-		void OnParentComponentModified(EventPtr p_event);
+		void OnParentComponentAdded(const ComponentAddedEvent<ParentComponent>& p_event);
+		void OnParentComponentRemoved(const ComponentRemovedEvent<ParentComponent>& p_event);
 
 		template<class T>
 		size_t GetTypeID();

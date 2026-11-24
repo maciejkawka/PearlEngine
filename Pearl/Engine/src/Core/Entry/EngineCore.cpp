@@ -346,8 +346,6 @@ namespace PrCore {
 				m_physicsStepAccumulator -= m_physicsFixStep;
 			}
 
-			PrSystems::Get<EventManager>()->Update();
-
 			scene->LateUpdate(deltaTime);
 
 			scene->UpdateHierrarchicalEntities(deltaTime);

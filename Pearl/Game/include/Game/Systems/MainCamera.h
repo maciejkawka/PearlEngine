@@ -2,11 +2,14 @@
 
 #include "Engine/Core/ECS/BaseComponent.h"
 #include "Engine/Core/ECS/BaseSystem.h"
-#include "Engine/Core/Events/Event.h"
 
 #include "Engine/Renderer/Core/Camera.h"
 
 namespace ChessGame {
+
+	struct MoveMadeEvent;
+	struct BoardChangedEvent;
+	struct GameOverEvent;
 
 	class MainCamera : public PrCore::BaseComponent {
 	public:
@@ -18,7 +21,7 @@ namespace ChessGame {
 	class MainCameraSystem : public PrCore::BaseSystem {
 	public:
 		MainCameraSystem() = default;
-		~MainCameraSystem() = default;
+		~MainCameraSystem() override;
 
 		void OnCreate() override;
 		void OnEnable() override;
@@ -37,8 +40,8 @@ namespace ChessGame {
 
 		void ApplyPreset(const CameraPreset& p_preset);
 
-		void OnGameOver(PrCore::EventPtr p_event);
-		void OnBoardChanged(PrCore::EventPtr p_event);
+		void OnGameOver(const GameOverEvent& p_event);
+		void OnBoardChanged(const BoardChangedEvent& p_event);
 
 		bool m_isGameOverOrbit = false;
 

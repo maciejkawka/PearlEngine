@@ -42,9 +42,12 @@ namespace PrRenderer
 		GeneratePostprocessContext();
 
 		// Set events
-		PrCore::EventListener windowResizedListener;
-		windowResizedListener.Connect<&DeferRenderBackend::OnWindowResize>(this);
-		PrSystems::Get<PrCore::EventManager>()->AddListener(windowResizedListener, PrCore::WindowResizeEvent::s_type);
+		PrSystems::Get<PrCore::EventManager>()->Subscribe<&DeferRenderBackend::OnWindowResize>(this);
+	}
+
+	DeferRenderBackend::~DeferRenderBackend()
+	{
+		PrSystems::Get<PrCore::EventManager>()->UnsubscribeAll(this);
 	}
 
 	void DeferRenderBackend::PreparePipeline()
@@ -358,11 +361,10 @@ namespace PrRenderer
 	{
 	}
 
-	void DeferRenderBackend::OnWindowResize(PrCore::EventPtr p_event)
+	void DeferRenderBackend::OnWindowResize(const PrCore::WindowResizeEvent& p_event)
 	{
-		auto windowResizeEvent = std::static_pointer_cast<PrCore::WindowResizeEvent>(p_event);
-		m_screenWidth = windowResizeEvent->m_width;
-		m_screenHeight = windowResizeEvent->m_height;
+		m_screenWidth = p_event.width;
+		m_screenHeight = p_event.height;
 
 		//Regenerate Buffers;
 		GenerategGBuffersContext();

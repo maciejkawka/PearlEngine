@@ -44,17 +44,16 @@ namespace ChessGame {
 		}
 	}
 
+	OverlaySystem::~OverlaySystem()
+	{
+		PrSystems::Get<PrCore::EventManager>()->UnsubscribeAll(this);
+	}
+
 	void OverlaySystem::OnCreate()
 	{
 		auto eventManager = PrSystems::Get<PrCore::EventManager>();
-
-		PrCore::EventListener overlayAddedListener;
-		overlayAddedListener.Connect<&OverlaySystem::OnOverlayAdded>(this);
-		eventManager->AddListener(overlayAddedListener, PrCore::ComponentAddedEvent<OverlayComponent>::s_type);
-
-		PrCore::EventListener overlayRemovedListener;
-		overlayRemovedListener.Connect<&OverlaySystem::OnOverlayRemoved>(this);
-		eventManager->AddListener(overlayRemovedListener, PrCore::ComponentRemovedEvent<OverlayComponent>::s_type);
+		eventManager->Subscribe<&OverlaySystem::OnOverlayAdded>(this);
+		eventManager->Subscribe<&OverlaySystem::OnOverlayRemoved>(this);
 	}
 
 	void OverlaySystem::OnUpdate(float p_dt)
@@ -119,28 +118,26 @@ namespace ChessGame {
 		}
 	}
 
-	void OverlaySystem::OnOverlayAdded(PrCore::EventPtr p_event)
+	void OverlaySystem::OnOverlayAdded(const PrCore::ComponentAddedEvent<OverlayComponent>& p_event)
 	{
 		// Detach the overlay shape so raycasts go through the selected piece
-		auto componentEvent = std::static_pointer_cast<PrCore::ComponentAddedEvent<OverlayComponent>>(p_event);
-		auto entity = componentEvent->m_entity;
+		auto entity = p_event.entity;
 		if (!entity.HasComponent<PrCore::RigidBodyStaticComponent>())
 			return;
 
 		auto rigidBody = entity.GetComponent<PrCore::RigidBodyStaticComponent>()->rigidBody;
-		componentEvent->m_component->shapeCache = rigidBody->GetShape();
-		rigidBody->DetachShape(componentEvent->m_component->shapeCache);
+		p_event.component->shapeCache = rigidBody->GetShape();
+		rigidBody->DetachShape(p_event.component->shapeCache);
 	}
 
-	void OverlaySystem::OnOverlayRemoved(PrCore::EventPtr p_event)
+	void OverlaySystem::OnOverlayRemoved(const PrCore::ComponentRemovedEvent<OverlayComponent>& p_event)
 	{
-		auto componentEvent = std::static_pointer_cast<PrCore::ComponentRemovedEvent<OverlayComponent>>(p_event);
-		auto entity = componentEvent->m_entity;
+		auto entity = p_event.entity;
 
-		if (entity.HasComponent<PrCore::RigidBodyStaticComponent>() && componentEvent->m_component->shapeCache)
+		if (entity.HasComponent<PrCore::RigidBodyStaticComponent>() && p_event.component->shapeCache)
 		{
 			auto physicsComponent = entity.GetComponent<PrCore::RigidBodyStaticComponent>();
-			physicsComponent->rigidBody->AttachShape(componentEvent->m_component->shapeCache);
+			physicsComponent->rigidBody->AttachShape(p_event.component->shapeCache);
 		}
 
 		if (entity.HasComponent<PrCore::MeshRendererComponent>())

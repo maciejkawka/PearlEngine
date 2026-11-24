@@ -4,7 +4,7 @@
 #include "PrMouseButton.h"
 #include "PrKeyState.h"
 
-#include "Core/Events/Event.h"
+#include "Core/Events/InputEvents.h"
 #include "Core/Math/Math.h"
 #include "Core/Utils/SystemProvider.h"
 
@@ -42,14 +42,14 @@ namespace PrCore {
 		void ResetFlags();
 
 	private:
-		void OnKeyPressed(EventPtr p_event);
-		void OnKeyReleased(EventPtr p_event);
+		void OnKeyPressed(const KeyPressedEvent& p_event);
+		void OnKeyReleased(const KeyReleasedEvent& p_event);
 
-		void OnMouseButtonPressed(EventPtr p_event);
-		void OnMouseButtonReleased(EventPtr p_event);
+		void OnMouseButtonPressed(const MouseButtonPressedEvent& p_event);
+		void OnMouseButtonReleased(const MouseButtonReleasedEvent& p_event);
 
-		void OnMouseMoved(EventPtr p_event);
-		void OnMouseScroll(EventPtr p_event);
+		void OnMouseMoved(const MouseMovedEvent& p_event);
+		void OnMouseScroll(const MouseScrollEvent& p_event);
 
 		KeyStateMap s_keyState;
 		KeyHoldMap s_keyHold;

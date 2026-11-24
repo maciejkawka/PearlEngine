@@ -101,15 +101,13 @@ namespace PrCore {
 	template<class T>
 	void EntityManager::FireComponentAdded(Entity p_entity, T* p_component)
 	{
-		EventPtr event = std::make_shared<ComponentAddedEvent<T>>(p_entity, p_component);
-		PrSystems::Get<EventManager>()->FireEvent(event);
+		PrSystems::Get<EventManager>()->Fire<ComponentAddedEvent<T>>(p_entity, p_component);
 	}
 
 	template<class T>
 	void EntityManager::FireComponentRemoved(Entity p_entity, T* p_component)
 	{
-		EventPtr event = std::make_shared<ComponentRemovedEvent<T>>(p_entity, p_component);
-		PrSystems::Get<EventManager>()->FireEvent(event);
+		PrSystems::Get<EventManager>()->Fire<ComponentRemovedEvent<T>>(p_entity, p_component);
 	}
 
 	template<class T>

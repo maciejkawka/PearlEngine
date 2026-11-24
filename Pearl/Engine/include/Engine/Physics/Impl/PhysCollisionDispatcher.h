@@ -25,6 +25,9 @@ namespace PrPhysics {
 		return PxFilterFlag::eDEFAULT;
 	}
 
+	// PhysX calls onContact/onTrigger inside PxScene::fetchResults, where the scene must not be
+	// modified (no forces, no adding/removing actors). The callbacks only record the events;
+	// PhysicsSystem::FetchResults fires them with FlushEvents once the step is complete.
 	class CollisionDispatcher: public physx::PxSimulationEventCallback {
 	public:
 		void onContact(const physx::PxContactPairHeader& pairHeader, const physx::PxContactPair* pairs, physx::PxU32 nbPairs) override
@@ -36,29 +39,16 @@ namespace PrPhysics {
 				physx::PxActor* actorB = pairHeader.actors[1];
 
 				if (actorA->userData == nullptr || actorB->userData == nullptr)
-				{
-					return;
-				}
+					continue;
 
-				CollisionInfo collisionInfo;
-				collisionInfo.entityA = *static_cast<PrCore::Entity*>(actorA->userData);
-				collisionInfo.entityB = *static_cast<PrCore::Entity*>(actorB->userData);
+				const CollisionInfo collisionInfo = MakeCollisionInfo(actorA, actorB);
 
 				if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_FOUND)
-				{
-					PrCore::EventPtr eventPtr = std::make_shared<PrPhysics::CollisionEnter>(collisionInfo);
-					PrSystems::Get<PrCore::EventManager>()->FireEvent(eventPtr);
-				}
+					m_pendingEvents.push_back({ PendingType::CollisionEnter, collisionInfo });
 				else if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_PERSISTS)
-				{
-					PrCore::EventPtr eventPtr = std::make_shared<PrPhysics::CollisionStay>(collisionInfo);
-					PrSystems::Get<PrCore::EventManager>()->FireEvent(eventPtr);
-				}
+					m_pendingEvents.push_back({ PendingType::CollisionStay, collisionInfo });
 				else if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_LOST)
-				{
-					PrCore::EventPtr eventPtr = std::make_shared<PrPhysics::CollisionExit>(collisionInfo);
-					PrSystems::Get<PrCore::EventManager>()->FireEvent(eventPtr);
-				}
+					m_pendingEvents.push_back({ PendingType::CollisionExit, collisionInfo });
 			}
 		}
 
@@ -71,25 +61,43 @@ namespace PrPhysics {
 				physx::PxActor* actorB = pair.otherActor;
 
 				if (actorA->userData == nullptr || actorB->userData == nullptr)
-				{
-					return;
-				}
+					continue;
 
-				CollisionInfo collisionInfo;
-				collisionInfo.entityA = *static_cast<PrCore::Entity*>(actorA->userData);
-				collisionInfo.entityB = *static_cast<PrCore::Entity*>(actorB->userData);
+				const CollisionInfo collisionInfo = MakeCollisionInfo(actorA, actorB);
 
 				if (pair.status & PxPairFlag::Enum::eNOTIFY_TOUCH_FOUND)
-				{
-					PrCore::EventPtr eventPtr = std::make_shared<PrPhysics::TriggerEnter>(collisionInfo);
-					PrSystems::Get<PrCore::EventManager>()->QueueEvent(eventPtr);
-				}
+					m_pendingEvents.push_back({ PendingType::TriggerEnter, collisionInfo });
 				else if (pair.status & PxPairFlag::Enum::eNOTIFY_TOUCH_LOST)
+					m_pendingEvents.push_back({ PendingType::TriggerExit, collisionInfo });
+			}
+		}
+
+		// Fires the events recorded during the last fetchResults
+		void FlushEvents()
+		{
+			if (m_pendingEvents.empty())
+				return;
+
+			std::vector<PendingEvent> events;
+			events.swap(m_pendingEvents);
+
+			auto eventManager = PrSystems::Get<PrCore::EventManager>();
+			for (const auto& event : events)
+			{
+				switch (event.type)
 				{
-					PrCore::EventPtr eventPtr = std::make_shared<PrPhysics::TriggerExit>(collisionInfo);
-					PrSystems::Get<PrCore::EventManager>()->QueueEvent(eventPtr);
+				case PendingType::CollisionEnter: eventManager->Fire<CollisionEnter>(event.info); break;
+				case PendingType::CollisionStay:  eventManager->Fire<CollisionStay>(event.info);  break;
+				case PendingType::CollisionExit:  eventManager->Fire<CollisionExit>(event.info);  break;
+				case PendingType::TriggerEnter:   eventManager->Fire<TriggerEnter>(event.info);   break;
+				case PendingType::TriggerExit:    eventManager->Fire<TriggerExit>(event.info);    break;
 				}
 			}
+
+			// Keep the allocated capacity for the next step.
+			events.clear();
+			if (m_pendingEvents.empty())
+				m_pendingEvents.swap(events);
 		}
 
 		//Unused yet
@@ -97,5 +105,29 @@ namespace PrPhysics {
 		void onWake(physx::PxActor** actors, physx::PxU32 count) override {}
 		void onSleep(physx::PxActor** actors, physx::PxU32 count) override {}
 		void onAdvance(const physx::PxRigidBody* const* bodyBuffer, const physx::PxTransform* poseBuffer, const physx::PxU32 count) override {}
+
+	private:
+		enum class PendingType {
+			CollisionEnter,
+			CollisionStay,
+			CollisionExit,
+			TriggerEnter,
+			TriggerExit
+		};
+
+		struct PendingEvent {
+			PendingType   type;
+			CollisionInfo info;
+		};
+
+		static CollisionInfo MakeCollisionInfo(physx::PxActor* p_actorA, physx::PxActor* p_actorB)
+		{
+			CollisionInfo collisionInfo;
+			collisionInfo.entityA = *static_cast<PrCore::Entity*>(p_actorA->userData);
+			collisionInfo.entityB = *static_cast<PrCore::Entity*>(p_actorB->userData);
+			return collisionInfo;
+		}
+
+		std::vector<PendingEvent> m_pendingEvents;
 	};
 }

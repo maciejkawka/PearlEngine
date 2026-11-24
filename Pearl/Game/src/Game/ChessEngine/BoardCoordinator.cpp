@@ -37,9 +37,10 @@ namespace ChessGame {
 		return p_color == Color::White ? Color::Black : Color::White;
 	}
 
-	void Fire(PrCore::EventPtr p_event)
+	template<typename E, typename... A>
+	void Fire(A&&... p_args)
 	{
-		PrSystems::Get<PrCore::EventManager>()->FireEvent(p_event);
+		PrSystems::Get<PrCore::EventManager>()->Fire<E>(std::forward<A>(p_args)...);
 	}
 
 	BoardCoordinator::BoardCoordinator(PrCore::EntityViewer* p_entityViewer) :
@@ -111,7 +112,7 @@ namespace ChessGame {
 			m_lastMove = appliedMove;
 			SetBoardDirty();
 
-			Fire(std::make_shared<MoveMadeEvent>(appliedMove, movedSide));
+			Fire<MoveMadeEvent>(appliedMove, movedSide);
 			return true;
 		}
 
@@ -350,7 +351,7 @@ namespace ChessGame {
 
 		PRLOG_INFO("Press R to restart or L to load the saved game");
 
-		Fire(std::make_shared<GameOverEvent>(result, type, winner));
+		Fire<GameOverEvent>(result, type, winner);
 	}
 
 	Color BoardCoordinator::SideToMove() const
@@ -436,7 +437,7 @@ namespace ChessGame {
 		m_gameState = GameState::Playing;
 		SetBoardDirty();
 
-		Fire(std::make_shared<BoardChangedEvent>());
+		Fire<BoardChangedEvent>();
 	}
 
 	void BoardCoordinator::SetGameRules(GameRules p_rules)

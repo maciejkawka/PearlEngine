@@ -98,18 +98,14 @@ int EntityManager::BasicHierarchicalView::RecursiveHierarchyCreation(Entity p_en
 EntityManager::EntityManager():
 	m_entitiesNumber(0)
 {
-	EventListener parentComponentModified;
-	parentComponentModified.Connect<&EntityManager::OnParentComponentModified>(this);
-	PrSystems::Get<EventManager>()->AddListener(parentComponentModified, ComponentAddedEvent<ParentComponent>::s_type);
-	PrSystems::Get<EventManager>()->AddListener(parentComponentModified, ComponentRemovedEvent<ParentComponent>::s_type);
+	auto events = PrSystems::Get<EventManager>();
+	events->Subscribe<&EntityManager::OnParentComponentAdded>(this);
+	events->Subscribe<&EntityManager::OnParentComponentRemoved>(this);
 }
 
 EntityManager::~EntityManager()
 {
-	EventListener parentComponentModified;
-	parentComponentModified.Connect<&EntityManager::OnParentComponentModified>(this);
-	PrSystems::Get<EventManager>()->RemoveListener(parentComponentModified, ComponentAddedEvent<ParentComponent>::s_type);
-	PrSystems::Get<EventManager>()->RemoveListener(parentComponentModified, ComponentRemovedEvent<ParentComponent>::s_type);
+	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
 }
 
 Entity EntityManager::CreateEntity()
@@ -229,14 +225,12 @@ void EntityManager::OnDeserialize(const Utils::JSON::json& p_serialized)
 
 void EntityManager::FireEntityCreated(Entity p_entity)
 {
-	EventPtr event = std::make_shared<EntityCreatedEvent>(p_entity);
-	PrSystems::Get<EventManager>()->FireEvent(event);
+	PrSystems::Get<EventManager>()->Fire<EntityCreatedEvent>(p_entity);
 }
 
 void EntityManager::FireEntityDestoryed(Entity p_entity)
 {
-	EventPtr event = std::make_shared<EntityDestroyedEvent>(p_entity);
-	PrSystems::Get<EventManager>()->FireEvent(event);
+	PrSystems::Get<EventManager>()->Fire<EntityDestroyedEvent>(p_entity);
 }
 
 Entity EntityManager::ConstructEntityonIndex(uint32_t p_index)
@@ -245,7 +239,12 @@ Entity EntityManager::ConstructEntityonIndex(uint32_t p_index)
 	return Entity(entityID, this);
 }
 
-void EntityManager::OnParentComponentModified(EventPtr p_event)
+void EntityManager::OnParentComponentAdded(const ComponentAddedEvent<ParentComponent>&)
+{
+	m_isHierarchicalEntitiesDirty = true;
+}
+
+void EntityManager::OnParentComponentRemoved(const ComponentRemovedEvent<ParentComponent>&)
 {
 	m_isHierarchicalEntitiesDirty = true;
 }

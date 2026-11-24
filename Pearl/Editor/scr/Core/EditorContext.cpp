@@ -4,6 +4,7 @@
 #include "Editor/Assets/Model/ModelResourceLoader.h"
 #include "Editor/Assets/Exporter/SceneExporter.h"
 
+#include "Engine/Core/Events/EventManager.h"
 #include "Engine/Core/Events/WindowEvents.h"
 #include "Engine/Core/Resources/ResourceDatabase.h"
 #include "Engine/Core/Utils/Logger.h"
@@ -27,9 +28,7 @@ namespace PrEditor {
 		m_basicCamera->GetCamera()->SetSize(5.0f);
 		PrSystems::Get<PrRenderer::IRenderFrontend>()->SetCamera(m_basicCamera->GetCamera());
 
-		PrCore::EventListener windowCloseListener;
-		windowCloseListener.Connect<&EditorContext::OnWindowClose>(this);
-		PrSystems::Get<PrCore::EventManager>()->AddListener(windowCloseListener, PrCore::WindowCloseEvent::s_type);
+		PrSystems::Get<PrCore::EventManager>()->Subscribe<&EditorContext::OnWindowClose>(this);
 
 
 		// Load Cheess Project
@@ -58,6 +57,8 @@ namespace PrEditor {
 	void EditorContext::OnTerminate()
 	{
 		PRLOG_INFO("Terminating EditorContext");
+
+		PrSystems::Get<PrCore::EventManager>()->UnsubscribeAll(this);
 
 		delete m_basicCamera;
 
@@ -91,7 +92,7 @@ namespace PrEditor {
 		return m_shouldClose;
 	}
 
-	void EditorContext::OnWindowClose(PrCore::EventPtr p_event)
+	void EditorContext::OnWindowClose(const PrCore::WindowCloseEvent&)
 	{
 		m_shouldClose = true;
 	}

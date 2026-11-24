@@ -3,7 +3,6 @@
 #include "Systems/MainComponents.h"
 
 #include "Engine/Core/ECS/BaseSystem.h"
-#include "Engine/Core/Events/Event.h"
 
 namespace ChessGame {
 
@@ -13,7 +12,7 @@ namespace ChessGame {
 	class OverlaySystem : public PrCore::BaseSystem {
 	public:
 		OverlaySystem() = default;
-		~OverlaySystem() = default;
+		~OverlaySystem() override;
 
 		void OnCreate() override;
 		void OnUpdate(float p_dt) override;
@@ -24,7 +23,7 @@ namespace ChessGame {
 	private:
 		float m_time = 0.0f;
 
-		void OnOverlayAdded(PrCore::EventPtr p_event);
-		void OnOverlayRemoved(PrCore::EventPtr p_event);
+		void OnOverlayAdded(const PrCore::ComponentAddedEvent<OverlayComponent>& p_event);
+		void OnOverlayRemoved(const PrCore::ComponentRemovedEvent<OverlayComponent>& p_event);
 	};
 }

@@ -24,17 +24,16 @@ namespace ChessGame {
 		constexpr float GameOverOrbitSpeed = 10.0f;
 	}
 
+	MainCameraSystem::~MainCameraSystem()
+	{
+		PrSystems::Get<PrCore::EventManager>()->UnsubscribeAll(this);
+	}
+
 	void MainCameraSystem::OnCreate()
 	{
 		auto eventManager = PrSystems::Get<PrCore::EventManager>();
-
-		PrCore::EventListener gameOverListener;
-		gameOverListener.Connect<&MainCameraSystem::OnGameOver>(this);
-		eventManager->AddListener(gameOverListener, GameOverEvent::s_type);
-
-		PrCore::EventListener boardChangedListener;
-		boardChangedListener.Connect<&MainCameraSystem::OnBoardChanged>(this);
-		eventManager->AddListener(boardChangedListener, BoardChangedEvent::s_type);
+		eventManager->Subscribe<&MainCameraSystem::OnGameOver>(this);
+		eventManager->Subscribe<&MainCameraSystem::OnBoardChanged>(this);
 	}
 
 	void MainCameraSystem::OnEnable()
@@ -102,12 +101,12 @@ namespace ChessGame {
 		transformComponent->SetRotation(rotation);
 	}
 
-	void MainCameraSystem::OnGameOver(PrCore::EventPtr p_event)
+	void MainCameraSystem::OnGameOver(const GameOverEvent&)
 	{
 		m_isGameOverOrbit = true;
 	}
 
-	void MainCameraSystem::OnBoardChanged(PrCore::EventPtr p_event)
+	void MainCameraSystem::OnBoardChanged(const BoardChangedEvent&)
 	{
 		m_isGameOverOrbit = false;
 	}

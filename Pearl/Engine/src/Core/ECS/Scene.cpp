@@ -112,15 +112,15 @@ void Scene::CleanDestroyedEntities() const
 {
 	EntityViewer viewer(m_entityManager);
 
-	viewer.MT_HierarchicalEntitiesWithComponents<ParentComponent>([](Entity entity, ParentComponent* parentComponent)
-		{
-			if (entity.HasComponent<ToDestoryTag>())
-				return;
+	for (auto [entity, parentComponent] : viewer.HierarchicalEntitiesWithComponents<ParentComponent>())
+	{
+		if (entity.HasComponent<ToDestoryTag>())
+			continue;
 
-			auto parent = parentComponent->parent;
-			if (parent.IsValid() && parent.HasComponent<ToDestoryTag>())
-				entity.AddComponent<ToDestoryTag>();
-		});
+		auto parent = parentComponent->parent;
+		if (parent.IsValid() && parent.HasComponent<ToDestoryTag>())
+			entity.AddComponent<ToDestoryTag>();
+	}
 
 	for (auto [entity, _] : viewer.EntitesWithComponents<ToDestoryTag>())
 		m_entityManager->DestoryEntity(entity.GetID());

@@ -3,9 +3,12 @@
 #include "ChessEngine/ChessSystem.h"
 
 #include "Engine/Core/ECS/BaseSystem.h"
-#include "Engine/Core/Events/Event.h"
 
 namespace ChessGame {
+
+	struct MoveMadeEvent;
+	struct BoardChangedEvent;
+	struct GameOverEvent;
 
 	// Game over feedback on the board, the checkmated king topples over
 	// King highlights are set by BoardCoordinator, the camera orbit is handled by MainCameraSystem
@@ -13,7 +16,7 @@ namespace ChessGame {
 	class GameOverSystem : public PrCore::BaseSystem {
 	public:
 		GameOverSystem() = default;
-		~GameOverSystem() = default;
+		~GameOverSystem() override;
 
 		void OnCreate() override;
 		void OnUpdate(float p_dt) override;
@@ -22,8 +25,8 @@ namespace ChessGame {
 		void OnDeserialize(const PrCore::Utils::JSON::json& p_deserialized) override {}
 
 	private:
-		void OnGameOver(PrCore::EventPtr p_event);
-		void OnBoardChanged(PrCore::EventPtr p_event);
+		void OnGameOver(const GameOverEvent& p_event);
+		void OnBoardChanged(const BoardChangedEvent& p_event);
 
 		PrCore::Entity FindKing(Color p_color);
 

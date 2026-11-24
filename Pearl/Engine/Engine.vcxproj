@@ -50,9 +50,7 @@
     <ClInclude Include="include\Engine\Core\Entry\GameFramework.h" />
     <ClInclude Include="include\Engine\Core\Entry\IContext.h" />
     <ClInclude Include="include\Engine\Core\Entry\EngineCore.h" />
-    <ClInclude Include="include\Engine\Core\Events\Delegate.h" />
     <ClInclude Include="include\Engine\Core\Events\ECSEvents.h" />
-    <ClInclude Include="include\Engine\Core\Events\Event.h" />
     <ClInclude Include="include\Engine\Core\Events\EventManager.h" />
     <ClInclude Include="include\Engine\Core\Events\InputEvents.h" />
     <ClInclude Include="include\Engine\Core\Common\pearl_pch.h" />

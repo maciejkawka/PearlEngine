@@ -55,43 +55,43 @@ void PhysicsUpdateSystem::OnUpdate(float p_dt)
 	});
 }
 
+PhysicsUpdateSystem::~PhysicsUpdateSystem()
+{
+	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
+}
+
 void PhysicsUpdateSystem::OnCreate()
 {
 	m_updateGroup = (uint8_t)UpdateGroupType::Custom;
 
-	EventListener dynamicAddedListener;
-	dynamicAddedListener.Connect<&PhysicsUpdateSystem::OnComponentDynamicCreated>(this);
-	PrSystems::Get<EventManager>()->AddListener(dynamicAddedListener, ComponentAddedEvent<RigidBodyDynamicComponent>::s_type);
-
-	EventListener staticAddedListener;
-	staticAddedListener.Connect<&PhysicsUpdateSystem::OnComponentStaticCreated>(this);
-	PrSystems::Get<EventManager>()->AddListener(staticAddedListener, ComponentAddedEvent<RigidBodyStaticComponent>::s_type);
+	auto events = PrSystems::Get<EventManager>();
+	events->Subscribe<&PhysicsUpdateSystem::OnComponentDynamicCreated>(this);
+	events->Subscribe<&PhysicsUpdateSystem::OnComponentStaticCreated>(this);
 }
 
-void PhysicsUpdateSystem::OnComponentDynamicCreated(PrCore::EventPtr p_eventType)
+void PhysicsUpdateSystem::OnComponentDynamicCreated(const ComponentAddedEvent<RigidBodyDynamicComponent>& p_event)
 {
-	auto componentEvent = std::static_pointer_cast<ComponentAddedEvent<RigidBodyDynamicComponent>>(p_eventType);
-	auto component = componentEvent->m_component;
+	auto component = p_event.component;
 
 	component->rigidBody = m_physics->CreateRigidDynamic(PrPhysics::Transform{});
-	component->rigidBody->SetEntity(componentEvent->m_entity);
+	component->rigidBody->SetEntity(p_event.entity);
 	m_createdActors.push_back(component->rigidBody);
 }
 
-void PhysicsUpdateSystem::OnComponentStaticCreated(PrCore::EventPtr p_eventType)
+void PhysicsUpdateSystem::OnComponentStaticCreated(const ComponentAddedEvent<RigidBodyStaticComponent>& p_event)
 {
-	auto componentEvent = std::static_pointer_cast<ComponentAddedEvent<RigidBodyStaticComponent>>(p_eventType);
-	auto component = componentEvent->m_component;
+	auto component = p_event.component;
+	auto entity = p_event.entity;
 
 	PrPhysics::Transform physTransform{};
-	if (auto transformComponent = componentEvent->m_entity.GetComponent<PrCore::TransformComponent>())
+	if (auto transformComponent = entity.GetComponent<PrCore::TransformComponent>())
 	{
 		physTransform.position = transformComponent->GetPosition();
 		physTransform.rotation = transformComponent->GetRotation();
 	}
 
 	component->rigidBody = m_physics->CreateRigidStatic(physTransform);
-	component->rigidBody->SetEntity(componentEvent->m_entity);
+	component->rigidBody->SetEntity(p_event.entity);
 	m_createdActors.push_back(component->rigidBody);
 }
 
@@ -100,17 +100,18 @@ PhysicsCleanupSyatem::PhysicsCleanupSyatem()
 	m_physics = PrSystems::Get<PrPhysics::PhysicsSystem>();
 }
 
+PhysicsCleanupSyatem::~PhysicsCleanupSyatem()
+{
+	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
+}
+
 void PhysicsCleanupSyatem::OnCreate()
 {
 	m_updateGroup = (uint8_t)UpdateGroupType::Custom;
 
-	EventListener dynamicRemovedListener;
-	dynamicRemovedListener.Connect<&PhysicsCleanupSyatem::OnComponentDynamicRemoved>(this);
-	PrSystems::Get<EventManager>()->AddListener(dynamicRemovedListener, ComponentRemovedEvent<RigidBodyDynamicComponent>::s_type);
-
-	EventListener staticRemovedListener;
-	staticRemovedListener.Connect<&PhysicsCleanupSyatem::OnComponentStaticRemoved>(this);
-	PrSystems::Get<EventManager>()->AddListener(staticRemovedListener, ComponentRemovedEvent<RigidBodyStaticComponent>::s_type);
+	auto events = PrSystems::Get<EventManager>();
+	events->Subscribe<&PhysicsCleanupSyatem::OnComponentDynamicRemoved>(this);
+	events->Subscribe<&PhysicsCleanupSyatem::OnComponentStaticRemoved>(this);
 }
 
 void PhysicsCleanupSyatem::OnUpdate(float p_dt)
@@ -123,14 +124,12 @@ void PhysicsCleanupSyatem::OnUpdate(float p_dt)
 	m_removedActors.clear();
 }
 
-void PhysicsCleanupSyatem::OnComponentStaticRemoved(PrCore::EventPtr p_eventType)
+void PhysicsCleanupSyatem::OnComponentStaticRemoved(const ComponentRemovedEvent<RigidBodyStaticComponent>& p_event)
 {
-	auto rigidBody = std::static_pointer_cast<ComponentAddedEvent<RigidBodyStaticComponent>>(p_eventType)->m_component->rigidBody;
-	m_removedActors.push_back(rigidBody);
+	m_removedActors.push_back(p_event.component->rigidBody);
 }
 
-void PhysicsCleanupSyatem::OnComponentDynamicRemoved(PrCore::EventPtr p_eventType)
+void PhysicsCleanupSyatem::OnComponentDynamicRemoved(const ComponentRemovedEvent<RigidBodyDynamicComponent>& p_event)
 {
-	auto rigidBody = std::static_pointer_cast<ComponentAddedEvent<RigidBodyDynamicComponent>>(p_eventType)->m_component->rigidBody;
-	m_removedActors.push_back(rigidBody);
+	m_removedActors.push_back(p_event.component->rigidBody);
 }

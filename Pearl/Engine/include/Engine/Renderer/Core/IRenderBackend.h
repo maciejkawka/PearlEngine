@@ -2,7 +2,6 @@
 #include "Renderer/Core/RenderTypes.h"
 #include "Renderer/Core/RenderCommand.h"
 
-#include "Core/Events/Event.h"
 #include <deque>
 
 namespace PrRenderer {

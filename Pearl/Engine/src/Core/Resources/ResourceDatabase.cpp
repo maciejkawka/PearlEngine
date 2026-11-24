@@ -517,35 +517,25 @@ PrCore::ResourceDescPtr ResourceDatabase::ResourceByPath(const std::string& p_pa
 
 void ResourceDatabase::FireBudgetExceeded(ResourceID p_id, const std::string& p_path, size_t p_usage, size_t p_budget)
 {
-	EventPtr event =
-		std::make_shared<BudgetExceededv2>(p_id, p_path, p_usage, p_budget);
-	PrSystems::Get<EventManager>()->QueueEvent(event);
+	PrSystems::Get<EventManager>()->Fire<BudgetExceededEvent>(p_id, p_path, p_usage, p_budget);
 }
 
 void ResourceDatabase::FireCacheMiss(ResourceID p_id, const std::string& p_path)
 {
-	EventPtr event =
-		std::make_shared<CacheMissEventv2>(p_id, p_path);
-	PrSystems::Get<EventManager>()->QueueEvent(event);
+	PrSystems::Get<EventManager>()->Fire<CacheMissEvent>(p_id, p_path);
 }
 
 void ResourceDatabase::FireCorruptedEvent(ResourceID p_id, const std::string& p_path)
 {
-	EventPtr event =
-		std::make_shared<ResourceCorruptedEventv2>(p_id, p_path);
-	PrSystems::Get<EventManager>()->QueueEvent(event);
+	PrSystems::Get<EventManager>()->Fire<ResourceCorruptedEvent>(p_id, p_path);
 }
 
 void ResourceDatabase::FireLoadedEvent(ResourceID p_id, const std::string& p_path)
 {
-	EventPtr event =
-		std::make_shared<ResourceLoadedEventv2>(p_id, p_path);
-	PrSystems::Get<EventManager>()->QueueEvent(event);
+	PrSystems::Get<EventManager>()->Fire<ResourceLoadedEvent>(p_id, p_path);
 }
 
 void ResourceDatabase::FireUnloadedEvent(ResourceID p_id, const std::string& p_path)
 {
-	EventPtr event =
-		std::make_shared<ResourceUnloadedEventv2>(p_id, p_path);
-	PrSystems::Get<EventManager>()->QueueEvent(event);
+	PrSystems::Get<EventManager>()->Fire<ResourceUnloadedEvent>(p_id, p_path);
 }

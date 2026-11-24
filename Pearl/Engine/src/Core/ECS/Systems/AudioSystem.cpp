@@ -8,13 +8,16 @@
 
 using namespace PrCore;
 
+AudioSystem::~AudioSystem()
+{
+	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
+}
+
 void AudioSystem::OnCreate()
 {
 	m_updateGroup = (uint8_t)UpdateGroupType::Custom;
 
-	EventListener listenerAdded;
-	listenerAdded.Connect<&AudioSystem::OnListenerEnabled>(this);
-	PrSystems::Get<EventManager>()->AddListener(listenerAdded, ComponentAddedEvent<AudioListenerComponent>::s_type);
+	PrSystems::Get<EventManager>()->Subscribe<&AudioSystem::OnListenerEnabled>(this);
 }
 
 void AudioSystem::OnUpdate(float p_dt)
@@ -53,10 +56,9 @@ void AudioSystem::OnUpdate(float p_dt)
 	PrSystems::Get<PrAudio::IAudioSystem>()->Update();
 }
 
-void AudioSystem::OnListenerEnabled(PrCore::EventPtr p_event)
+void AudioSystem::OnListenerEnabled(const ComponentAddedEvent<AudioListenerComponent>& p_event)
 {
-	auto eventListener = std::static_pointer_cast<ComponentAddedEvent<AudioListenerComponent>>(p_event);
-	auto entity = eventListener->m_entity;
+	auto entity = p_event.entity;
 
 	if (auto transformComponent = entity.GetComponent<TransformComponent>())
 	{

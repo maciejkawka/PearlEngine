@@ -4,7 +4,6 @@
 #include "Systems/PromotionPicker.h"
 
 #include "Engine/Core/ECS/BaseSystem.h"
-#include "Engine/Core/Events/Event.h"
 #include "Engine/Physics/Core/PhysicsSystem.h"
 #include "Engine/Audio/Core/ISoundEvent.h"
 
@@ -13,6 +12,9 @@
 namespace ChessGame {
 
 	class BoardCoordinator;
+	struct MoveMadeEvent;
+	struct BoardChangedEvent;
+	struct GameOverEvent;
 
 	// Selects pieces and moves them with the mouse
 	// Click: left click on a piece selects it, left click on a square or an enemy piece moves the selected piece
@@ -21,7 +23,7 @@ namespace ChessGame {
 	class PieceSelectorSystem : public PrCore::BaseSystem {
 	public:
 		PieceSelectorSystem() = default;
-		~PieceSelectorSystem() = default;
+		~PieceSelectorSystem() override;
 
 		void OnCreate() override;
 		void OnEnable() override;
@@ -62,14 +64,16 @@ namespace ChessGame {
 		bool IsPieceSelected() const;
 
 		// Events
-		void OnMove(PrCore::EventPtr p_event);
+		void OnMove(const MoveMadeEvent& p_event);
 
 		PrCore::Entity  GetSelectedPieceEntity();
 		PieceComponent* GetSelectedPiece();
 		void            LiftSelectedPiece(PrCore::Math::vec3 p_position);
 
 		// Selection is cleared when the board is replaced or the game ends
-		void OnBoardChanged(PrCore::EventPtr p_event);
+		void OnBoardChanged(const BoardChangedEvent& p_event);
+		void OnGameOver(const GameOverEvent& p_event);
+		void ResetAfterBoardEvent();
 
 		PrCore::Entity    m_pMainCamera;
 		PrCore::Entity    m_selectedOverlay; // Overlay child entity of the selected piece

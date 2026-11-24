@@ -35,7 +35,7 @@ static PxPvd*                 s_pvd = nullptr;
 
 static PxDefaultCpuDispatcher*          s_dispatcher = nullptr;
 static PxScene*                         s_scene = nullptr;
-static PxSimulationEventCallback*       s_simulationCallback = nullptr;
+static CollisionDispatcher*             s_simulationCallback = nullptr;
 
 static PxRaycastHit                     s_hitArray[10];
 
@@ -118,6 +118,7 @@ void PhysicsSystem::Simulate(float p_dt)
 void PhysicsSystem::FetchResults()
 {
 	s_scene->fetchResults(true);
+	s_simulationCallback->FlushEvents();
 }
 
 bool PhysicsSystem::AddActor(IActorPtr p_actor)

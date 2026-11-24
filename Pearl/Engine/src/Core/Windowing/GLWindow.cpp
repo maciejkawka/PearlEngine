@@ -133,8 +133,7 @@ void GLWindow::BindCallbacks()
 	//Close Window Callback
 	glfwSetWindowCloseCallback(m_window, [](GLFWwindow* p_window)
 		{
-			EventPtr event = std::make_shared<WindowCloseEvent>();
-			PrSystems::Get<EventManager>()->FireEvent(event);
+			PrSystems::Get<EventManager>()->Fire<WindowCloseEvent>();
 		});
 
 	//Resize Window Callback
@@ -144,16 +143,13 @@ void GLWindow::BindCallbacks()
 			windowSettings->width = p_width;
 			windowSettings->height = p_height;
 
-			EventPtr event = std::make_shared<WindowResizeEvent>(p_width, p_height);
-			PrSystems::Get<EventManager>()->FireEvent(event);
+			PrSystems::Get<EventManager>()->Fire<WindowResizeEvent>(static_cast<uint32_t>(p_width), static_cast<uint32_t>(p_height));
 		});
 
-	//Minimalize Window Callback
+	//Minimize Window Callback
 	glfwSetWindowIconifyCallback(m_window, [](GLFWwindow* p_window, int p_iconified)
 		{
-
-			EventPtr event = std::make_shared<WindowMinimalizeEvent>(p_iconified);
-			PrSystems::Get<EventManager>()->FireEvent(event);
+			PrSystems::Get<EventManager>()->Fire<WindowMinimizeEvent>(p_iconified == GLFW_TRUE);
 		});
 
 
@@ -162,13 +158,11 @@ void GLWindow::BindCallbacks()
 		{
 			if (p_action == GLFW_PRESS)
 			{
-				EventPtr event = std::make_shared<KeyPressedEvent>(p_key);
-				PrSystems::Get<EventManager>()->FireEvent(event);
+				PrSystems::Get<EventManager>()->Fire<KeyPressedEvent>(static_cast<PrKey>(p_key));
 			}
 			else if (p_action == GLFW_RELEASE)
 			{
-				EventPtr event = std::make_shared<KeyReleasedEvent>(p_key);
-				PrSystems::Get<EventManager>()->FireEvent(event);
+				PrSystems::Get<EventManager>()->Fire<KeyReleasedEvent>(static_cast<PrKey>(p_key));
 			}
 		});
 
@@ -177,26 +171,22 @@ void GLWindow::BindCallbacks()
 		{
 			if (p_action == GLFW_PRESS)
 			{
-				EventPtr event = std::make_shared<MouseButtonPressedEvent>(p_button);
-				PrSystems::Get<EventManager>()->FireEvent(event);
+				PrSystems::Get<EventManager>()->Fire<MouseButtonPressedEvent>(static_cast<PrMouseButton>(p_button));
 			}
 			else if (p_action == GLFW_RELEASE)
 			{
-				EventPtr event = std::make_shared<MouseButtonReleasedEvent>(p_button);
-				PrSystems::Get<EventManager>()->FireEvent(event);
+				PrSystems::Get<EventManager>()->Fire<MouseButtonReleasedEvent>(static_cast<PrMouseButton>(p_button));
 			}
 		});
 
 	//Mouse Position Callback
 	glfwSetCursorPosCallback(m_window, [](GLFWwindow* p_window, double p_xPos, double p_yPos)
 		{
-			EventPtr event = std::make_shared<MouseMovedEvent>(p_xPos, p_yPos);
-			PrSystems::Get<EventManager>()->FireEvent(event);
+			PrSystems::Get<EventManager>()->Fire<MouseMovedEvent>(p_xPos, p_yPos);
 		});
 
 	glfwSetScrollCallback(m_window, [](GLFWwindow* p_window, double p_xOffset, double p_yOffset)
 		{
-			EventPtr event = std::make_shared<MouseScrollEvent>(p_xOffset, p_yOffset);
-			PrSystems::Get<EventManager>()->FireEvent(event);
+			PrSystems::Get<EventManager>()->Fire<MouseScrollEvent>(p_xOffset, p_yOffset);
 		});
 }

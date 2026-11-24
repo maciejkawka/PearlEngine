@@ -4,6 +4,8 @@
 #include "Renderer/Core/CascadeShadowMapper.h"
 #include "Renderer/Buffers/Framebuffer.h"
 
+#include "Core/Events/WindowEvents.h"
+
 #include <list>
 
 namespace PrRenderer {
@@ -12,14 +14,14 @@ namespace PrRenderer {
 	public:
 		explicit DeferRenderBackend(RendererSettingsPtr& p_settings);
 
-		~DeferRenderBackend() override = default;
+		~DeferRenderBackend() override;
 
 		void PreparePipeline() override;
 		void Render() override;
 		void PostRender() override;
 
 	private:
-		void OnWindowResize(PrCore::EventPtr p_event);
+		void OnWindowResize(const PrCore::WindowResizeEvent& p_event);
 
 		struct gBuffer
 		{

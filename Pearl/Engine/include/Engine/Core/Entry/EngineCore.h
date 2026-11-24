@@ -5,9 +5,6 @@
 
 namespace PrCore {
 
-	class Event;
-	typedef std::shared_ptr<Event> EventPtr;
-
 	class EngineCore {
 	public:
 		EngineCore(std::unique_ptr<IContext>&& p_context);

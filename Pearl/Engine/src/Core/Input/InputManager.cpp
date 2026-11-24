@@ -13,56 +13,18 @@ InputManager::InputManager() :
 	s_anyPressed(false),
 	s_anyHold(false)
 {
-	EventListener keyPressedListener;
-	keyPressedListener.Connect<&InputManager::OnKeyPressed>(this);
-	PrSystems::Get<EventManager>()->AddListener(keyPressedListener, KeyPressedEvent::s_type);
-
-	EventListener keyReleasedListener;
-	keyReleasedListener.Connect<&InputManager::OnKeyReleased>(this);
-	PrSystems::Get<EventManager>()->AddListener(keyReleasedListener, KeyReleasedEvent::s_type);
-
-	EventListener buttonPressedListener;
-	buttonPressedListener.Connect<&InputManager::OnMouseButtonPressed>(this);
-	PrSystems::Get<EventManager>()->AddListener(buttonPressedListener, MouseButtonPressedEvent::s_type);
-
-	EventListener buttonReleasedListener;
-	buttonReleasedListener.Connect<&InputManager::OnMouseButtonReleased>(this);
-	PrSystems::Get<EventManager>()->AddListener(buttonReleasedListener, MouseButtonReleasedEvent::s_type);
-
-	EventListener mouseMovedListener;
-	mouseMovedListener.Connect<&InputManager::OnMouseMoved>(this);
-	PrSystems::Get<EventManager>()->AddListener(mouseMovedListener, MouseMovedEvent::s_type);
-
-	EventListener mouseScrollListener;
-	mouseScrollListener.Connect<&InputManager::OnMouseScroll>(this);
-	PrSystems::Get<EventManager>()->AddListener(mouseScrollListener, MouseScrollEvent::s_type);
+	auto events = PrSystems::Get<EventManager>();
+	events->Subscribe<&InputManager::OnKeyPressed>(this);
+	events->Subscribe<&InputManager::OnKeyReleased>(this);
+	events->Subscribe<&InputManager::OnMouseButtonPressed>(this);
+	events->Subscribe<&InputManager::OnMouseButtonReleased>(this);
+	events->Subscribe<&InputManager::OnMouseMoved>(this);
+	events->Subscribe<&InputManager::OnMouseScroll>(this);
 }
 
 InputManager::~InputManager()
 {
-	EventListener keyPressedListener;
-	keyPressedListener.Connect<&InputManager::OnKeyPressed>(this);
-	PrSystems::Get<EventManager>()->RemoveListener(keyPressedListener, KeyPressedEvent::s_type);
-
-	EventListener keyReleasedListener;
-	keyReleasedListener.Connect<&InputManager::OnKeyReleased>(this);
-	PrSystems::Get<EventManager>()->RemoveListener(keyReleasedListener, KeyReleasedEvent::s_type);
-
-	EventListener buttonPressedListener;
-	buttonPressedListener.Connect<&InputManager::OnMouseButtonPressed>(this);
-	PrSystems::Get<EventManager>()->RemoveListener(buttonPressedListener, MouseButtonPressedEvent::s_type);
-
-	EventListener buttonReleasedListener;
-	buttonReleasedListener.Connect<&InputManager::OnMouseButtonReleased>(this);
-	PrSystems::Get<EventManager>()->RemoveListener(buttonReleasedListener, MouseButtonReleasedEvent::s_type);
-
-	EventListener mouseMovedListener;
-	mouseMovedListener.Connect<&InputManager::OnMouseMoved>(this);
-	PrSystems::Get<EventManager>()->RemoveListener(mouseMovedListener, MouseMovedEvent::s_type);
-
-	EventListener mouseScrollListener;
-	mouseScrollListener.Connect<&InputManager::OnMouseScroll>(this);
-	PrSystems::Get<EventManager>()->RemoveListener(mouseScrollListener, MouseScrollEvent::s_type);
+	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
 }
 
 bool InputManager::IsKeyPressed(PrKey p_key) const
@@ -158,43 +120,37 @@ void InputManager::ResetFlags()
 	s_buttonState.clear();
 }
 
-void InputManager::OnKeyPressed(EventPtr p_event)
+void InputManager::OnKeyPressed(const KeyPressedEvent& p_event)
 {
-	auto keyPresedEvent = std::static_pointer_cast<KeyPressedEvent>(p_event);
-	s_keyState[keyPresedEvent->m_key] = PrInputState::PRESS;
-	s_keyHold[keyPresedEvent->m_key] = true;
+	s_keyState[p_event.key] = PrInputState::PRESS;
+	s_keyHold[p_event.key] = true;
 }
 
-void InputManager::OnKeyReleased(EventPtr p_event)
+void InputManager::OnKeyReleased(const KeyReleasedEvent& p_event)
 {
-	auto keyReleasedEvent = std::static_pointer_cast<KeyReleasedEvent>(p_event);
-	s_keyState[keyReleasedEvent->m_key] = PrInputState::RELEASE;
-	s_keyHold[keyReleasedEvent->m_key] = false;
+	s_keyState[p_event.key] = PrInputState::RELEASE;
+	s_keyHold[p_event.key] = false;
 }
 
-void InputManager::OnMouseButtonPressed(EventPtr p_event)
+void InputManager::OnMouseButtonPressed(const MouseButtonPressedEvent& p_event)
 {
-	auto buttonPresedEvent = std::static_pointer_cast<MouseButtonPressedEvent>(p_event);
-	s_buttonState[buttonPresedEvent->m_button] = PrInputState::PRESS;
-	s_buttonHold[buttonPresedEvent->m_button] = true;
+	s_buttonState[p_event.button] = PrInputState::PRESS;
+	s_buttonHold[p_event.button] = true;
 }
 
-void InputManager::OnMouseButtonReleased(EventPtr p_event)
+void InputManager::OnMouseButtonReleased(const MouseButtonReleasedEvent& p_event)
 {
-	auto buttonReleasedEvent = std::static_pointer_cast<MouseButtonReleasedEvent>(p_event);
-	s_buttonState[buttonReleasedEvent->m_button] = PrInputState::RELEASE;
-	s_buttonHold[buttonReleasedEvent->m_button] = false;
+	s_buttonState[p_event.button] = PrInputState::RELEASE;
+	s_buttonHold[p_event.button] = false;
 }
 
-void InputManager::OnMouseMoved(EventPtr p_event)
+void InputManager::OnMouseMoved(const MouseMovedEvent& p_event)
 {
-	auto mouseMovedEvent = std::static_pointer_cast<MouseMovedEvent>(p_event);
-	s_mouseXPos = mouseMovedEvent->m_xPos;
-	s_mouseYPos = mouseMovedEvent->m_yPos;
+	s_mouseXPos = p_event.xPos;
+	s_mouseYPos = p_event.yPos;
 }
 
-void InputManager::OnMouseScroll(EventPtr p_event)
+void InputManager::OnMouseScroll(const MouseScrollEvent& p_event)
 {
-	auto mouseScrollEvent = std::static_pointer_cast<MouseScrollEvent>(p_event);
-	s_mouseScroll = mouseScrollEvent->m_yOffset;
+	s_mouseScroll = p_event.yOffset;
 }

@@ -2,8 +2,6 @@
 
 #include "Audio/Core/IAudioSystem.h"
 
-#include "Core/Events/Event.h"
-
 namespace FMOD
 {
 	class System;

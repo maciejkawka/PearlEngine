@@ -23,17 +23,16 @@ namespace ChessGame {
 		}
 	}
 
+	GameOverSystem::~GameOverSystem()
+	{
+		PrSystems::Get<PrCore::EventManager>()->UnsubscribeAll(this);
+	}
+
 	void GameOverSystem::OnCreate()
 	{
 		auto eventManager = PrSystems::Get<PrCore::EventManager>();
-
-		PrCore::EventListener gameOverListener;
-		gameOverListener.Connect<&GameOverSystem::OnGameOver>(this);
-		eventManager->AddListener(gameOverListener, GameOverEvent::s_type);
-
-		PrCore::EventListener boardChangedListener;
-		boardChangedListener.Connect<&GameOverSystem::OnBoardChanged>(this);
-		eventManager->AddListener(boardChangedListener, BoardChangedEvent::s_type);
+		eventManager->Subscribe<&GameOverSystem::OnGameOver>(this);
+		eventManager->Subscribe<&GameOverSystem::OnBoardChanged>(this);
 	}
 
 	void GameOverSystem::OnUpdate(float p_dt)
@@ -54,13 +53,12 @@ namespace ChessGame {
 		transform->SetPosition(m_toppleStartPosition + PrCore::Math::vec3{ 0.0f, ToppleLift * eased, 0.0f });
 	}
 
-	void GameOverSystem::OnGameOver(PrCore::EventPtr p_event)
+	void GameOverSystem::OnGameOver(const GameOverEvent& p_event)
 	{
-		auto gameOverEvent = std::static_pointer_cast<GameOverEvent>(p_event);
-		if (gameOverEvent->m_type != GameOverType::Win)
+		if (p_event.type != GameOverType::Win)
 			return;
 
-		m_toppledKing = FindKing(Opposite(gameOverEvent->m_winner));
+		m_toppledKing = FindKing(Opposite(p_event.winner));
 		if (!m_toppledKing.IsValid())
 			return;
 
@@ -70,7 +68,7 @@ namespace ChessGame {
 		m_toppleTime = 0.0f;
 	}
 
-	void GameOverSystem::OnBoardChanged(PrCore::EventPtr p_event)
+	void GameOverSystem::OnBoardChanged(const BoardChangedEvent&)
 	{
 		// Board synchronization restores the king position and rotation
 		m_toppledKing = PrCore::Entity{};

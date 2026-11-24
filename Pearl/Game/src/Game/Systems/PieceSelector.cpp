@@ -25,19 +25,17 @@ namespace ChessGame {
 		constexpr float DragStartDistance = 5.0f;
 	}
 
-	void PieceSelectorSystem::OnMove(PrCore::EventPtr p_event)
+	void PieceSelectorSystem::OnMove(const MoveMadeEvent& p_event)
 	{
-		auto moveEvent = std::static_pointer_cast<MoveMadeEvent>(p_event);
-
-		if (moveEvent->m_move.moveType == MoveType::Castling)
+		if (p_event.move.moveType == MoveType::Castling)
 		{
 			m_castling->Play();
 		}
-		else if (moveEvent->m_move.moveType == MoveType::Capture)
+		else if (p_event.move.moveType == MoveType::Capture)
 		{
 			m_capture->Play();
 		}
-		else if (moveEvent->m_move.moveType == MoveType::Promotion)
+		else if (p_event.move.moveType == MoveType::Promotion)
 		{
 			m_promotion->Play();
 		}
@@ -47,21 +45,17 @@ namespace ChessGame {
 		}
 	}
 
+	PieceSelectorSystem::~PieceSelectorSystem()
+	{
+		PrSystems::Get<PrCore::EventManager>()->UnsubscribeAll(this);
+	}
+
 	void PieceSelectorSystem::OnCreate()
 	{
 		auto eventManager = PrSystems::Get<PrCore::EventManager>();
-
-		PrCore::EventListener boardChangedListener;
-		boardChangedListener.Connect<&PieceSelectorSystem::OnBoardChanged>(this);
-		eventManager->AddListener(boardChangedListener, BoardChangedEvent::s_type);
-
-		PrCore::EventListener gameOverListener;
-		gameOverListener.Connect<&PieceSelectorSystem::OnBoardChanged>(this);
-		eventManager->AddListener(gameOverListener, GameOverEvent::s_type);
-
-		PrCore::EventListener moveListsner;
-		moveListsner.Connect<&PieceSelectorSystem::OnMove>(this);
-		eventManager->AddListener(moveListsner, MoveMadeEvent::s_type);
+		eventManager->Subscribe<&PieceSelectorSystem::OnBoardChanged>(this);
+		eventManager->Subscribe<&PieceSelectorSystem::OnGameOver>(this);
+		eventManager->Subscribe<&PieceSelectorSystem::OnMove>(this);
 
 		m_dropEvent = PrSystems::Get<PrAudio::IAudioSystem>()->CreateSoundEvent("event:/PieceDrop");
 		m_castling = PrSystems::Get<PrAudio::IAudioSystem>()->CreateSoundEvent("event:/Castling");
@@ -420,7 +414,17 @@ namespace ChessGame {
 		GetSelectedPieceEntity().GetComponent<PrCore::TransformComponent>()->SetPosition(p_position);
 	}
 
-	void PieceSelectorSystem::OnBoardChanged(PrCore::EventPtr p_event)
+	void PieceSelectorSystem::OnBoardChanged(const BoardChangedEvent&)
+	{
+		ResetAfterBoardEvent();
+	}
+
+	void PieceSelectorSystem::OnGameOver(const GameOverEvent&)
+	{
+		ResetAfterBoardEvent();
+	}
+
+	void PieceSelectorSystem::ResetAfterBoardEvent()
 	{
 		if(m_load)
 			m_load->Play();

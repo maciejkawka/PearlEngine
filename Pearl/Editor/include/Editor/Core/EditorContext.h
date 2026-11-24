@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Engine/Core/Entry/IContext.h"
-#include "Engine/Core/Events/Event.h"
+#include "Engine/Core/Events/WindowEvents.h"
 
 #include "Editor/Components/BasicCamera.h"
 
@@ -16,7 +16,7 @@ namespace PrEditor {
 		bool ShouldClose() override;
 
 	private:
-		void OnWindowClose(PrCore::EventPtr p_event);
+		void OnWindowClose(const PrCore::WindowCloseEvent& p_event);
 
 		Components::BasicCamera* m_basicCamera;
 

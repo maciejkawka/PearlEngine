@@ -22,30 +22,20 @@
 using namespace PrCore;
 using namespace PrRenderer;
 
+RenderStressTest::~RenderStressTest()
+{
+	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
+}
+
 void RenderStressTest::OnEnable()
 {
 	{
-		EventListener enterListener;
-		enterListener.Connect<&RenderStressTest::OnCollisionEnter>(this);
-		PrSystems::Get<EventManager>()->AddListener(enterListener, PrPhysics::CollisionEnter::s_type);
-
-		EventListener stayListener;
-		stayListener.Connect<&RenderStressTest::OnCollisionStay>(this);
-		PrSystems::Get<EventManager>()->AddListener(stayListener, PrPhysics::CollisionStay::s_type);
-
-		EventListener exitListener;
-		exitListener.Connect<&RenderStressTest::OnCollisionExit>(this);
-		PrSystems::Get<EventManager>()->AddListener(exitListener, PrPhysics::CollisionExit::s_type);
-	}
-
-	{
-		EventListener enterListener;
-		enterListener.Connect<&RenderStressTest::OnTriggerEnter>(this);
-		PrSystems::Get<EventManager>()->AddListener(enterListener, PrPhysics::TriggerEnter::s_type);
-
-		EventListener exitListener;
-		exitListener.Connect<&RenderStressTest::OnTriggerExit>(this);
-		PrSystems::Get<EventManager>()->AddListener(exitListener, PrPhysics::TriggerExit::s_type);
+		auto events = PrSystems::Get<EventManager>();
+		events->Subscribe<&RenderStressTest::OnCollisionEnter>(this);
+		events->Subscribe<&RenderStressTest::OnCollisionStay>(this);
+		events->Subscribe<&RenderStressTest::OnCollisionExit>(this);
+		events->Subscribe<&RenderStressTest::OnTriggerEnter>(this);
+		events->Subscribe<&RenderStressTest::OnTriggerExit>(this);
 	}
 
 	std::srand(std::time(0));
@@ -207,6 +197,7 @@ void RenderStressTest::OnEnable()
 
 void RenderStressTest::OnDisable()
 {
+	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
 }
 
 void RenderStressTest::OnUpdate(float p_dt)
@@ -577,9 +568,9 @@ void RenderStressTest::OnUpdate(float p_dt)
 	}
 }
 
-void RenderStressTest::OnCollisionEnter(PrCore::EventPtr p_event)
+void RenderStressTest::OnCollisionEnter(const PrPhysics::CollisionEnter& p_event)
 {
-	auto collisionInfo = std::static_pointer_cast<PrPhysics::CollisionEnter>(p_event)->m_collisionInfo;
+	auto collisionInfo = p_event.collisionInfo;
 	auto nameA = collisionInfo.entityA.GetComponent<PrCore::NameComponent>()->name;
     auto nameB = collisionInfo.entityB.GetComponent<PrCore::NameComponent>()->name;
 
@@ -595,9 +586,9 @@ void RenderStressTest::OnCollisionEnter(PrCore::EventPtr p_event)
     //PRLOG_INFO("On collision enter, EntityA: {}, EntityB {}", nameA, nameB);
 }
 
-void RenderStressTest::OnCollisionExit(PrCore::EventPtr p_event)
+void RenderStressTest::OnCollisionExit(const PrPhysics::CollisionExit& p_event)
 {
-	auto collisionInfo = std::static_pointer_cast<PrPhysics::CollisionExit>(p_event)->m_collisionInfo;
+	auto collisionInfo = p_event.collisionInfo;
 	auto nameA = collisionInfo.entityA.GetComponent<PrCore::NameComponent>()->name;
 	auto nameB = collisionInfo.entityB.GetComponent<PrCore::NameComponent>()->name;
 
@@ -614,16 +605,16 @@ void RenderStressTest::OnCollisionExit(PrCore::EventPtr p_event)
 	//PRLOG_INFO("On collision exit, EntityA: {}, EntityB {}", nameA, nameB);
 }
 
-void RenderStressTest::OnCollisionStay(PrCore::EventPtr p_event)
+void RenderStressTest::OnCollisionStay(const PrPhysics::CollisionStay& p_event)
 {
-	auto collisionInfo = std::static_pointer_cast<PrPhysics::CollisionStay>(p_event)->m_collisionInfo;
+	auto collisionInfo = p_event.collisionInfo;
 	auto nameA = collisionInfo.entityA.GetComponent<PrCore::NameComponent>()->name;
 	auto nameB = collisionInfo.entityB.GetComponent<PrCore::NameComponent>()->name;
 }
 
-void RenderStressTest::OnTriggerEnter(PrCore::EventPtr p_event)
+void RenderStressTest::OnTriggerEnter(const PrPhysics::TriggerEnter& p_event)
 {
-	auto collisionInfo = std::static_pointer_cast<PrPhysics::TriggerEnter>(p_event)->m_collisionInfo;
+	auto collisionInfo = p_event.collisionInfo;
 
 	if (!collisionInfo.entityA.IsValid() || !collisionInfo.entityB.IsValid())
 		return;
@@ -663,9 +654,9 @@ void RenderStressTest::OnTriggerEnter(PrCore::EventPtr p_event)
 	}
 }
 
-void RenderStressTest::OnTriggerExit(PrCore::EventPtr p_event)
+void RenderStressTest::OnTriggerExit(const PrPhysics::TriggerExit& p_event)
 {
-	//auto collisionInfo = std::static_pointer_cast<PrPhysics::TriggerExit>(p_event)->m_collisionInfo;
+	//auto collisionInfo = p_event.collisionInfo;
 	//auto nameA = collisionInfo.entityA.GetComponent<PrCore::NameComponent>()->name;
 	//auto nameB = collisionInfo.entityB.GetComponent<PrCore::NameComponent>()->name;
 	//PRLOG_INFO("On trigger exit, EntityA: {}, EntityB {}", nameA, nameB);

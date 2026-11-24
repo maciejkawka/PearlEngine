@@ -2,7 +2,6 @@
 
 #include "Physics/Actor/IRigidBody.h"
 
-#include "Core/Events/Event.h"
 #include "Core/ECS/EntityManager.h"
 
 namespace PrPhysics {
@@ -13,72 +12,26 @@ namespace PrPhysics {
 		PrCore::Entity entityB;
 	};
 
-	class CollisionEnter : public PrCore::Event {
-	public:
-		CollisionEnter(const CollisionInfo& p_collisionInfo) :
-			m_collisionInfo(p_collisionInfo)
-		{}
-
-		CollisionInfo m_collisionInfo;
-
-		DEFINE_EVENT_GUID(0xc8b49d55);
+	struct CollisionEnter {
+		CollisionInfo collisionInfo;
 	};
 
-	class CollisionExit : public PrCore::Event {
-	public:
-		CollisionExit(const CollisionInfo& p_collisionInfo) :
-			m_collisionInfo(p_collisionInfo)
-		{}
-
-		CollisionInfo m_collisionInfo;
-
-		DEFINE_EVENT_GUID(0xc006569a);
+	struct CollisionExit {
+		CollisionInfo collisionInfo;
 	};
 
-	class CollisionStay : public PrCore::Event {
-	public:
-		CollisionStay(const CollisionInfo& p_collisionInfo) :
-			m_collisionInfo(p_collisionInfo)
-		{}
-
-		CollisionInfo m_collisionInfo;
-
-		DEFINE_EVENT_GUID(0x9c2824c7);
+	struct CollisionStay {
+		CollisionInfo collisionInfo;
 	};
 
-	class TriggerEnter : public PrCore::Event {
-	public:
-		TriggerEnter(const CollisionInfo& p_collisionInfo) :
-			m_collisionInfo(p_collisionInfo)
-		{}
-
-		CollisionInfo m_collisionInfo;
-
-		DEFINE_EVENT_GUID(0xba720fc1);
+	struct TriggerEnter {
+		CollisionInfo collisionInfo;
 	};
 
-	class TriggerExit : public PrCore::Event {
-	public:
-		TriggerExit(const CollisionInfo& p_collisionInfo) :
-			m_collisionInfo(p_collisionInfo)
-		{}
-
-		CollisionInfo m_collisionInfo;
-
-		DEFINE_EVENT_GUID(0xf77aa460);
+	struct TriggerExit {
+		CollisionInfo collisionInfo;
 	};
 
-	// Not supported by PhysX, will implement when necessary
-	//class TriggerStay : public PrCore::Event {
-	//public:
-	//	TriggerStay(const CollisionInfo& p_collisionInfo) :
-	//		m_collisionInfo(p_collisionInfo)
-	//	{}
-
-	//	CollisionInfo m_collisionInfo;
-
-	//	DEFINE_EVENT_GUID(0x737bc0db);
-	//};
-
+	// TriggerStay is not supported by PhysX, will implement when necessary
 	// Constraints and OnSleep OnWake in the future
 }

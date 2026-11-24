@@ -5,6 +5,7 @@
 #include "Core/Input/InputManager.h"
 #include "Core/Utils/SystemProvider.h"
 #include "Physics/Actor/IActor.h"
+#include "Physics/Events/Events.h"
 
 namespace PrCore
 {
@@ -30,9 +31,7 @@ namespace PrCore
 	class RenderStressTest : public BaseSystem {
 	public:
 
-		virtual ~RenderStressTest() override
-		{
-		}
+		virtual ~RenderStressTest() override;
 
 		void OnEnable() override;
 		void OnDisable() override;
@@ -49,11 +48,11 @@ namespace PrCore
 		inline virtual void OnSerialize(Utils::JSON::json& p_serialized) override {}
 		inline virtual void OnDeserialize(const Utils::JSON::json& p_deserialized) override {}
 
-		void OnCollisionEnter(PrCore::EventPtr p_event);
-		void OnCollisionExit(PrCore::EventPtr p_event);
-		void OnCollisionStay(PrCore::EventPtr p_event);
+		void OnCollisionEnter(const PrPhysics::CollisionEnter& p_event);
+		void OnCollisionExit(const PrPhysics::CollisionExit& p_event);
+		void OnCollisionStay(const PrPhysics::CollisionStay& p_event);
 
-		void OnTriggerEnter(PrCore::EventPtr p_event);
-		void OnTriggerExit(PrCore::EventPtr p_event);
+		void OnTriggerEnter(const PrPhysics::TriggerEnter& p_event);
+		void OnTriggerExit(const PrPhysics::TriggerExit& p_event);
 	};
 }
