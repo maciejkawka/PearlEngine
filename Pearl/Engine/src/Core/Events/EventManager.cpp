@@ -5,10 +5,6 @@
 
 using namespace PrCore;
 
-EventManager::EventManager()
-{
-}
-
 EventManager::~EventManager()
 {
 	size_t leftListeners = 0;

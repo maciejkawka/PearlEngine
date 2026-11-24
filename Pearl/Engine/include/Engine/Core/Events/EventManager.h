@@ -51,11 +51,8 @@ namespace PrCore {
 
 	class EventManager : public Utils::ISystem {
 	public:
-		EventManager();
+		EventManager() = default;
 		~EventManager() override;
-
-		EventManager(const EventManager&) = delete;
-		EventManager& operator=(const EventManager&) = delete;
 
 		template<auto Func, typename T>
 		ListenerID Subscribe(T* p_obj);
@@ -138,6 +135,8 @@ namespace PrCore {
 	{
 		using Fn = std::decay_t<F>;
 		static_assert(std::is_invocable_v<Fn&, const E&>, "Event handler must be callable as: void(const EventType&)");
+
+		PR_ASSERT(p_obj != nullptr, "Cannot subscribe a nullptr object");
 
 		Listener listener;
 		listener.owner = p_owner;
