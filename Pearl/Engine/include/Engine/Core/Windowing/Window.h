@@ -17,6 +17,8 @@ namespace PrCore {
 		virtual int GetWidth() const = 0;
 		virtual int GetHeight() const = 0;
 
+		virtual void GetCursorPosition(double& p_xPos, double& p_yPos) const = 0;
+
 		virtual bool ShouldClose() = 0;
 
 		virtual void SetVSync(bool p_vsync) = 0;

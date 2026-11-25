@@ -23,6 +23,8 @@ namespace PrCore {
 		inline int GetWidth() const override { return m_settings.width; }
 		inline int GetHeight() const override { return m_settings.height; }
 
+		void GetCursorPosition(double& p_xPos, double& p_yPos) const override;
+
 		bool ShouldClose() override;
 
 		void SetVSync(bool p_vsync) override;

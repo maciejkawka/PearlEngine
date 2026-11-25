@@ -92,10 +92,19 @@ GLWindow::GLWindow(const WindowContext& p_context, const WindowSettings& p_setti
 
 GLWindow::~GLWindow()
 {
+	if (m_window)
+		glfwDestroyWindow(m_window);
 	TerminateDevice();
-	glfwDestroyWindow(m_window);
 
 	PRLOG_INFO("Deleting Window");
+}
+
+void GLWindow::GetCursorPosition(double& p_xPos, double& p_yPos) const
+{
+	p_xPos = 0.0;
+	p_yPos = 0.0;
+	if (m_window)
+		glfwGetCursorPos(m_window, &p_xPos, &p_yPos);
 }
 
 bool GLWindow::ShouldClose()
@@ -108,7 +117,7 @@ void GLWindow::SetVSync(bool p_vsync)
 	if (p_vsync)
 		glfwSwapInterval(1);
 	else
-		glfwSwapBuffers(0);
+		glfwSwapInterval(0);
 
 	m_settings.vSync = p_vsync;
 }
@@ -156,6 +165,9 @@ void GLWindow::BindCallbacks()
 	//Key State Callback
 	glfwSetKeyCallback(m_window, [](GLFWwindow* p_window, int p_key, int p_scancode, int p_action, int p_mods)
 		{
+			if (p_key == GLFW_KEY_UNKNOWN)
+				return;
+
 			if (p_action == GLFW_PRESS)
 			{
 				PrSystems::Get<EventManager>()->Fire<KeyPressedEvent>(static_cast<PrKey>(p_key));

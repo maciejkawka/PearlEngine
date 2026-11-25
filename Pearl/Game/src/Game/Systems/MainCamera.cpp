@@ -56,7 +56,7 @@ namespace ChessGame {
 		auto transformComponent = m_pMainCamera.GetComponent<PrCore::TransformComponent>();
 		auto cameraComponent = m_pMainCamera.GetComponent<MainCamera>();
 
-		m_radius -= static_cast<float>(input->GetMouseScroll()) * ScrollZoomSpeed;
+		m_radius -= static_cast<float>(input->GetMouseScrollY()) * ScrollZoomSpeed;
 
 		if (input->IsKeyHold(CameraUpKey))
 			m_yaw += m_rotationSpeed * p_dt;
