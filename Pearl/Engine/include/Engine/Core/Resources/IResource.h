@@ -129,7 +129,7 @@ namespace PrCore {
 	using ResourceDescConstPtr = std::shared_ptr<ResourceDesc>;
 
 	// Resource descriptor proxy that automatically deduces the GetData type
-	// It is main resource access object 
+	// It is main resource access object
 	// Manually created resources should also be assigned to this object
 	template<class T>
 	class ResourceHandle final {
@@ -138,13 +138,8 @@ namespace PrCore {
 			m_resourceDesc(nullptr)
 		{}
 
-		ResourceHandle(const ResourceHandle<T>& p_ref) :
-			m_resourceDesc(p_ref.m_resourceDesc)
-		{}
-
-		ResourceHandle(ResourceHandle<T>&& p_ref) :
-			m_resourceDesc(p_ref.m_resourceDesc)
-		{}
+		ResourceHandle(const ResourceHandle<T>& p_ref) = default;
+		ResourceHandle(ResourceHandle<T>&& p_ref) noexcept = default;
 
 		ResourceHandle(const ResourceDescPtr& p_resourceDesc) :
 			m_resourceDesc(p_resourceDesc)
@@ -168,37 +163,22 @@ namespace PrCore {
 			m_resourceDesc = std::make_shared<ResourceDesc>(p_dataPtr);
 		}
 
-		ResourceHandle(void* p_ptr) :
+		// Allows handle = nullptr, only nullptr converts implicitly (not any raw pointer)
+		ResourceHandle(std::nullptr_t) :
 			m_resourceDesc(nullptr)
 		{
 		}
 
 		// Assign operators
-		ResourceHandle<T>& operator=(const ResourceHandle<T>& p_ref)
-		{
-			if (this != &p_ref)
-			{
-				m_resourceDesc = p_ref.m_resourceDesc;
-			}
+		ResourceHandle<T>& operator=(const ResourceHandle<T>& p_ref) = default;
+		ResourceHandle<T>& operator=(ResourceHandle<T>&& p_ref) noexcept = default;
 
-			return *this;
-		}
-
-		ResourceHandle<T>& operator=(ResourceHandle<T>&& p_ref) noexcept
-		{
-			if (this != &p_ref)
-			{
-				m_resourceDesc = std::move(p_ref.m_resourceDesc);
-			}
-
-			return *this;
-		}
-
-		ResourceID          GetID() const { return m_resourceDesc->id; }
-		const std::string&  GetPath() const { return m_resourceDesc->filePath; }
-		ResourceState       GetState() const { return m_resourceDesc->state; }
-		ResourceOrigin      GetOrigin() const { return m_resourceDesc->origin; }
-		size_t              GetSize() const { return m_resourceDesc->size; }
+		// Metadata accessors are safe on invalid handles and return default values
+		ResourceID          GetID() const { return m_resourceDesc ? m_resourceDesc->id : InvalidID; }
+		const std::string&  GetPath() const { static const std::string s_empty; return m_resourceDesc ? m_resourceDesc->filePath : s_empty; }
+		ResourceState       GetState() const { return m_resourceDesc ? m_resourceDesc->state : ResourceState::Unmanaged; }
+		ResourceOrigin      GetOrigin() const { return m_resourceDesc ? m_resourceDesc->origin : ResourceOrigin::Memory; }
+		size_t              GetSize() const { return m_resourceDesc ? m_resourceDesc->size : 0; }
 
 		// Gets IResourceData from the descriptor. If descriptor is nullptr the function returns nullptr
 		std::shared_ptr<T>  GetData() const
@@ -217,7 +197,7 @@ namespace PrCore {
 
 		// Proxy functions to access IResourceData directly
 		// Use these functions instead of GetData()
-		std::shared_ptr<T> operator->() { return GetData(); }
+		T* operator->() const { return m_resourceDesc ? static_cast<T*>(m_resourceDesc->data.get()) : nullptr; }
 		bool operator==(const IResourceDataPtr& p_ptr) const 
 		{ 
 			if (m_resourceDesc == nullptr)

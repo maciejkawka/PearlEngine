@@ -402,21 +402,29 @@ namespace PrCore {
 
 		PRLOG_INFO("Terminating Audio System");
 		{
-			PrSystems::Get<ResourceSystem>()->UnloadAll<PrAudio::ISoundBank>();
+			PrSystems::Get<ResourceSystem>()->RemoveAll<PrAudio::ISoundBank>();
 			PrSystems::Get<ResourceSystem>()->UnregisterLoader<PrAudio::ISoundBank>(".bank");
 			PrSystems::Unregister<PrAudio::IAudioSystem>();
 		}
 
 		PRLOG_INFO("Terminating Physics System");
 		{
-			PrSystems::Get<ResourceSystem>()->UnloadAll<PrPhysics::IConvexMesh>();
+			PrSystems::Get<ResourceSystem>()->RemoveAll<PrPhysics::IConvexMesh>();
 			PrSystems::Get<ResourceSystem>()->UnregisterLoader<PrPhysics::IConvexMesh>(".physc");
-			PrSystems::Get<ResourceSystem>()->UnloadAll<PrPhysics::ITriangleMesh>();
+			PrSystems::Get<ResourceSystem>()->RemoveAll<PrPhysics::ITriangleMesh>();
 			PrSystems::Get<ResourceSystem>()->UnregisterLoader<PrPhysics::ITriangleMesh>(".physt");
 			PrSystems::Unregister<PrPhysics::PhysicsSystem>();
 		}
 
 		PRLOG_INFO("Terminating Render System");
+		{
+			auto pResourceSystem = PrSystems::Get<ResourceSystem>();
+			pResourceSystem->RemoveAll<PrRenderer::Material>();
+			pResourceSystem->RemoveAll<PrRenderer::Mesh>();
+			pResourceSystem->RemoveAll<PrRenderer::Cubemap>();
+			pResourceSystem->RemoveAll<PrRenderer::Texture>();
+			pResourceSystem->RemoveAll<PrRenderer::Shader>();
+		}
 		PrSystems::Unregister< PrRenderer::IRenderFrontend>();
 
 		PRLOG_INFO("Terminating Window");

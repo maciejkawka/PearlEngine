@@ -26,8 +26,11 @@ ResourceDescPtr ResourceDatabase::Load(const std::string& p_path, std::shared_pt
 	auto resourceDesc = ResourceByPath(lowerPath);
 	if (resourceDesc == nullptr)
 		resourceDesc = RegisterFileResourcePrivate(lowerPath);
-	
-	if (resourceDesc->state == ResourceState::Unloaded || resourceDesc->state == ResourceState::Registered)
+
+	if (resourceDesc->state == ResourceState::Corrupted)
+		PRLOG_WARN("Resource with ID {0} and path \"{1}\" is corrupted. Retrying to load.", resourceDesc->id, p_path);
+
+	if (resourceDesc->state == ResourceState::Unloaded || resourceDesc->state == ResourceState::Registered || resourceDesc->state == ResourceState::Corrupted)
 		LoadResourcePrivate(resourceDesc, p_loader);
 	
 	return resourceDesc;
@@ -51,9 +54,9 @@ ResourceDescPtr ResourceDatabase::Load(ResourceID p_id, std::shared_ptr<IResourc
 	}
 
 	if (resourceDesc->state == ResourceState::Corrupted)
-		PRLOG_WARN("Cannot load resource with ID {0} and path \"{1}\".Resource is corrupted.", p_id, resourceDesc->filePath);
+		PRLOG_WARN("Resource with ID {0} and path \"{1}\" is corrupted. Retrying to load.", p_id, resourceDesc->filePath);
 
-	if (resourceDesc->state == ResourceState::Unloaded || resourceDesc->state == ResourceState::Registered)
+	if (resourceDesc->state == ResourceState::Unloaded || resourceDesc->state == ResourceState::Registered || resourceDesc->state == ResourceState::Corrupted)
 		LoadResourcePrivate(resourceDesc, p_loader);
 	
 	return resourceDesc;
@@ -115,14 +118,14 @@ PrCore::ResourceDescPtr ResourceDatabase::Get(ResourceID p_id)
 	auto resourceDesc = ResourceByID(p_id);
 	if (resourceDesc == nullptr)
 	{
-		PRLOG_WARN("Cannot load resource with ID {0}. Resource is not registered.", p_id);
+		PRLOG_WARN("Cannot get resource with ID {0}. Resource is not registered.", p_id);
 		return nullptr;
 	}
 
 	if (resourceDesc->origin == ResourceOrigin::File && (resourceDesc->state == ResourceState::Unloaded || resourceDesc->state == ResourceState::Registered))
 	{
-		LoadResourcePrivate(resourceDesc);
-		FireCacheMiss(resourceDesc->id, resourceDesc->filePath);
+		if (LoadResourcePrivate(resourceDesc))
+			FireCacheMiss(resourceDesc->id, resourceDesc->filePath);
 	}
 
 	return resourceDesc;
@@ -136,14 +139,14 @@ PrCore::ResourceDescPtr ResourceDatabase::Get(const std::string& p_path)
 	auto resourceDesc = ResourceByPath(lowerPath);
 	if (resourceDesc == nullptr)
 	{
-		PRLOG_WARN("Cannot load resource with path \"{0}\". Resource is not registered.", lowerPath);
+		PRLOG_WARN("Cannot get resource with path \"{0}\". Resource is not registered.", lowerPath);
 		return nullptr;
 	}
 
 	if (resourceDesc->origin == ResourceOrigin::File && (resourceDesc->state == ResourceState::Unloaded || resourceDesc->state == ResourceState::Registered))
 	{
-		LoadResourcePrivate(resourceDesc);
-		FireCacheMiss(resourceDesc->id, resourceDesc->filePath);
+		if (LoadResourcePrivate(resourceDesc))
+			FireCacheMiss(resourceDesc->id, resourceDesc->filePath);
 	}
 
 	return resourceDesc;
@@ -182,10 +185,7 @@ bool ResourceDatabase::Remove(ResourceID p_id)
 	}
 
 	if (resourceDesc->origin == ResourceOrigin::File && resourceDesc->state == ResourceState::Loaded)
-	{
 		UnloadResourcePrivate(resourceDesc);
-		FireUnloadedEvent(resourceDesc->id, resourceDesc->filePath);
-	}
 
 	if (resourceDesc->origin == ResourceOrigin::Memory)
 		m_memoryUsage -= resourceDesc->size;
@@ -255,9 +255,7 @@ bool PrCore::ResourceDatabase::LoadResourcePrivate(const ResourceDescPtr& p_reso
 	// Check if custom loader was passed to use
 	if (p_loader)
 	{
-		//Use custom loader and insert it into the map, replace if another custom loader was used previously. 
 		resourceData = p_loader->LoadResource(path);
-		m_customLoaders.insert_or_assign(p_resourceDesc->id, p_loader);
 	}
 	else
 	{
@@ -291,6 +289,10 @@ bool PrCore::ResourceDatabase::LoadResourcePrivate(const ResourceDescPtr& p_reso
 		return false;
 	}
 
+	// Replace previously bound custom loader if another one was used
+	if (p_loader)
+		m_customLoaders.insert_or_assign(p_resourceDesc->id, p_loader);
+
 	// Set resource data name for logging purpose
 	resourceData->SetName(path);
 
@@ -299,10 +301,11 @@ bool PrCore::ResourceDatabase::LoadResourcePrivate(const ResourceDescPtr& p_reso
 	p_resourceDesc->state = ResourceState::Loaded;
 	p_resourceDesc->origin = ResourceOrigin::File;
 
+	m_memoryUsage += p_resourceDesc->size;
+
 	PRLOG_INFO("Loaded resource path \"{0}\" with UUID {1}", path, p_resourceDesc->id);
 	FireLoadedEvent(p_resourceDesc->id, p_resourceDesc->filePath);
-	
-	m_memoryUsage += p_resourceDesc->size;
+
 	CheckMemoryBudget(p_resourceDesc);
 
 	return true;
@@ -371,7 +374,12 @@ bool ResourceDatabase::SaveToFile(ResourceID p_sourceId, const std::string& p_pa
 
 void ResourceDatabase::ForEachResource(ResourceVisitor p_visitor)
 {
-	for (auto [_, resourceDesc] : m_resourcesID)
+	std::vector<ResourceDescPtr> resources;
+	resources.reserve(m_resourcesID.size());
+	for (auto& [_, resourceDesc] : m_resourcesID)
+		resources.push_back(resourceDesc);
+
+	for (auto& resourceDesc : resources)
 		p_visitor(resourceDesc);
 }
 
@@ -395,7 +403,7 @@ PrCore::ResourceDescPtr ResourceDatabase::GetMetadata(const std::string& p_path)
 	auto resourceDesc = ResourceByPath(lowerPath);
 	if (resourceDesc == nullptr)
 	{
-		PRLOG_WARN("Cannot unload resource with path \"{0}\". Resource is not registered.", lowerPath);
+		PRLOG_WARN("Cannot get metadata of resource with path \"{0}\". Resource is not registered.", lowerPath);
 		return nullptr;
 	}
 
@@ -409,7 +417,7 @@ PrCore::ResourceDescPtr ResourceDatabase::GetMetadata(ResourceID p_id)
 	auto resourceDesc = ResourceByID(p_id);
 	if (resourceDesc == nullptr)
 	{
-		PRLOG_WARN("Cannot load resource with ID {0}. Resource is not registered.", p_id);
+		PRLOG_WARN("Cannot get metadata of resource with ID {0}. Resource is not registered.", p_id);
 		return nullptr;
 	}
 
@@ -418,15 +426,23 @@ PrCore::ResourceDescPtr ResourceDatabase::GetMetadata(ResourceID p_id)
 
 void ResourceDatabase::CheckMemoryBudget(ResourceDescPtr p_resource)
 {
-	if (m_memoryUsage > m_memoryBudget)
+	// Budget 0 means unlimited
+	if (m_memoryBudget != 0 && m_memoryUsage > m_memoryBudget)
 		FireBudgetExceeded(p_resource->id, p_resource->filePath, m_memoryUsage, m_memoryBudget);
 }
 
 void ResourceDatabase::UnloadAll()
 {
+	std::vector<ResourceDescPtr> loadedResources;
 	for (auto& [_, resourceDesc] : m_resourcesPaths)
 	{
 		if (resourceDesc->origin == ResourceOrigin::File && resourceDesc->state == ResourceState::Loaded)
+			loadedResources.push_back(resourceDesc);
+	}
+
+	for (auto& resourceDesc : loadedResources)
+	{
+		if (resourceDesc->state == ResourceState::Loaded)
 			UnloadResourcePrivate(resourceDesc);
 	}
 }
@@ -452,10 +468,13 @@ void ResourceDatabase::RegisterLoader(const std::string& p_fileExtension, std::u
 	PR_ASSERT(p_loader != nullptr, "Loader is nullptr");
 	PR_ASSERT(!p_fileExtension.empty(), "File extension is empty");
 
-	if (m_loaders.find(p_fileExtension) != m_loaders.end())
-		PRLOG_WARN("Loader with extension \"{0}\" already registered. Replacing the loader.", p_fileExtension);
+	// Paths are lowercased on lookup, store the extension the same way
+	auto lowerExt = PrCore::StringUtils::ToLower(p_fileExtension);
 
-	m_loaders.emplace(p_fileExtension, std::move(p_loader));
+	if (m_loaders.find(lowerExt) != m_loaders.end())
+		PRLOG_WARN("Loader with extension \"{0}\" already registered. Replacing the loader.", lowerExt);
+
+	m_loaders.insert_or_assign(lowerExt, std::move(p_loader));
 }
 
 void ResourceDatabase::UnregisterAllLoaders()

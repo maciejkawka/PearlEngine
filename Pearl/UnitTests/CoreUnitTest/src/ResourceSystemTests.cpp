@@ -7,6 +7,7 @@
 #include "Core/Resources/ResourceSystem.h"
 
 #include "Core/Events/EventManager.h"
+#include "Core/Events/ResourceEvents.h"
 #include "Core/Utils/UUID.h"
 
 using namespace PrCore;
@@ -604,4 +605,308 @@ TEST_F(ResourceSystemTest, GeneralResourceSystem)
 	EXPECT_EQ(resourceSystem->GetMemoryUsage<TestResource>(), 0);
 
 	delete resourceSystem;
+}
+
+// Loader that fails until it is allowed to succeed, simulates a broken file being fixed
+class FlakyTestLoader : public IResourceDataLoader {
+public:
+	IResourceDataPtr LoadResource(const std::string& p_path) override
+	{
+		loadCalls++;
+		if (shouldFail)
+			return nullptr;
+
+		auto data = std::make_shared<TestResource>();
+		data->a = 7;
+		data->b = 8;
+		data->c = 9;
+		return data;
+	}
+
+	void UnloadResource(IResourceDataPtr p_resource) override
+	{
+		p_resource.reset();
+	}
+
+	bool SaveResourceOnDisc(IResourceDataPtr, const std::string&) override { return false; }
+
+	bool shouldFail = true;
+	int  loadCalls = 0;
+};
+
+// Counts resource events fired during the test lifetime
+class ResourceEventCounter {
+public:
+	ResourceEventCounter()
+	{
+		auto events = PrSystems::Get<EventManager>();
+		events->Subscribe<ResourceLoadedEvent>(this, [this](const ResourceLoadedEvent&) { loaded++; });
+		events->Subscribe<ResourceUnloadedEvent>(this, [this](const ResourceUnloadedEvent&) { unloaded++; });
+		events->Subscribe<ResourceCorruptedEvent>(this, [this](const ResourceCorruptedEvent&) { corrupted++; });
+		events->Subscribe<CacheMissEvent>(this, [this](const CacheMissEvent&) { cacheMiss++; });
+		events->Subscribe<BudgetExceededEvent>(this, [this](const BudgetExceededEvent&) { budgetExceeded++; });
+	}
+
+	~ResourceEventCounter()
+	{
+		PrSystems::Get<EventManager>()->UnsubscribeAll(this);
+	}
+
+	int loaded = 0;
+	int unloaded = 0;
+	int corrupted = 0;
+	int cacheMiss = 0;
+	int budgetExceeded = 0;
+};
+
+TEST_F(ResourceSystemTest, RegisterLoaderReplacesExisting)
+{
+	ResourceDatabase dataBase;
+
+	dataBase.RegisterLoader(".test", std::make_unique<TestLoader>());
+	auto loader1 = std::make_unique<Test1Loader>();
+	auto loader1Ptr = loader1.get();
+	dataBase.RegisterLoader(".test", std::move(loader1));
+
+	EXPECT_EQ(dataBase.GetLoader(".test"), loader1Ptr);
+
+	// Resource is loaded with the replacing loader
+	auto resource = dataBase.Load("Foo.test");
+	ASSERT_TRUE(resource->state == ResourceState::Loaded);
+	EXPECT_EQ(std::static_pointer_cast<TestResource>(resource->data)->a, 4);
+}
+
+TEST_F(ResourceSystemTest, LoaderExtensionIsCaseInsensitive)
+{
+	ResourceDatabase dataBase;
+
+	auto loader = std::make_unique<TestLoader>();
+	auto loaderPtr = loader.get();
+	dataBase.RegisterLoader(".TEST", std::move(loader));
+
+	EXPECT_EQ(dataBase.GetLoader(".test"), loaderPtr);
+	EXPECT_EQ(dataBase.GetLoader(".Test"), loaderPtr);
+
+	auto resource = dataBase.Load("Foo.TeSt");
+	EXPECT_TRUE(resource->state == ResourceState::Loaded);
+
+	dataBase.Unload("Foo.TeSt");
+	dataBase.UnregisterLoader(".test");
+	EXPECT_EQ(dataBase.GetLoader(".TEST"), nullptr);
+}
+
+TEST_F(ResourceSystemTest, RemoveFiresSingleUnloadedEvent)
+{
+	ResourceDatabase dataBase;
+	dataBase.RegisterLoader(".test", std::make_unique<TestLoader>());
+
+	auto resource = dataBase.Load("Foo.test");
+	ResourceEventCounter counter;
+
+	EXPECT_TRUE(dataBase.Remove(resource->id));
+	EXPECT_EQ(counter.unloaded, 1);
+	EXPECT_TRUE(resource->state == ResourceState::Unmanaged);
+	EXPECT_EQ(dataBase.GetMemoryUsage(), 0);
+}
+
+TEST_F(ResourceSystemTest, CorruptedResourceIsRetriedOnLoad)
+{
+	ResourceDatabase dataBase;
+	auto loader = std::make_unique<FlakyTestLoader>();
+	auto loaderPtr = loader.get();
+	dataBase.RegisterLoader(".test", std::move(loader));
+
+	ResourceEventCounter counter;
+
+	auto resource = dataBase.Load("Broken.test");
+	EXPECT_TRUE(resource->state == ResourceState::Corrupted);
+	EXPECT_TRUE(resource->data == nullptr);
+	EXPECT_EQ(counter.corrupted, 1);
+	EXPECT_EQ(dataBase.GetMemoryUsage(), 0);
+
+	// Get does not retry corrupted resources
+	auto resourceGet = dataBase.Get("Broken.test");
+	EXPECT_TRUE(resourceGet->state == ResourceState::Corrupted);
+	EXPECT_EQ(loaderPtr->loadCalls, 1);
+
+	// File got fixed, explicit Load retries
+	loaderPtr->shouldFail = false;
+	auto resourceReload = dataBase.Load("Broken.test");
+	EXPECT_EQ(resourceReload, resource);
+	EXPECT_TRUE(resource->state == ResourceState::Loaded);
+	EXPECT_EQ(std::static_pointer_cast<TestResource>(resource->data)->a, 7);
+	EXPECT_EQ(counter.loaded, 1);
+	EXPECT_EQ(dataBase.GetMemoryUsage(), sizeof(TestResource));
+
+	// Retry by ID as well
+	dataBase.Unload(resource->id);
+	loaderPtr->shouldFail = true;
+	dataBase.Load(resource->id);
+	EXPECT_TRUE(resource->state == ResourceState::Corrupted);
+	loaderPtr->shouldFail = false;
+	dataBase.Load(resource->id);
+	EXPECT_TRUE(resource->state == ResourceState::Loaded);
+}
+
+TEST_F(ResourceSystemTest, CacheMissNotFiredOnFailedLoad)
+{
+	ResourceDatabase dataBase;
+	auto loader = std::make_unique<FlakyTestLoader>();
+	auto loaderPtr = loader.get();
+	dataBase.RegisterLoader(".test", std::move(loader));
+
+	auto resource = dataBase.Register("Foo.test");
+	ResourceEventCounter counter;
+
+	dataBase.Get(resource->id);
+	EXPECT_TRUE(resource->state == ResourceState::Corrupted);
+	EXPECT_EQ(counter.cacheMiss, 0);
+	EXPECT_EQ(counter.corrupted, 1);
+
+	// Successful lazy load fires the cache miss
+	loaderPtr->shouldFail = false;
+	dataBase.Load(resource->id);
+	dataBase.Unload(resource->id);
+	dataBase.Get(resource->id);
+	EXPECT_TRUE(resource->state == ResourceState::Loaded);
+	EXPECT_EQ(counter.cacheMiss, 1);
+}
+
+TEST_F(ResourceSystemTest, CustomLoaderBoundOnlyOnSuccess)
+{
+	ResourceDatabase dataBase;
+	dataBase.RegisterLoader(".test", std::make_unique<TestLoader>());
+
+	// Failing custom loader must not replace the default one
+	auto failingLoader = std::make_shared<FlakyTestLoader>();
+	auto resource = dataBase.Load("Foo.test", failingLoader);
+	EXPECT_TRUE(resource->state == ResourceState::Corrupted);
+
+	dataBase.Load("Foo.test");
+	EXPECT_TRUE(resource->state == ResourceState::Loaded);
+	EXPECT_EQ(std::static_pointer_cast<TestResource>(resource->data)->a, 1);
+	EXPECT_EQ(failingLoader->loadCalls, 1);
+}
+
+TEST_F(ResourceSystemTest, MemoryBudgetZeroIsUnlimited)
+{
+	ResourceDatabase dataBase;
+	dataBase.RegisterLoader(".test", std::make_unique<TestLoader>());
+
+	ResourceEventCounter counter;
+
+	dataBase.Load("Foo.test");
+	dataBase.Register(std::make_shared<TestResource>());
+	EXPECT_EQ(counter.budgetExceeded, 0);
+
+	dataBase.SetMemoryBudget(sizeof(TestResource) * 2);
+	dataBase.Load("Bar.test");
+	EXPECT_EQ(counter.budgetExceeded, 1);
+}
+
+TEST_F(ResourceSystemTest, ForEachResourceAllowsRemovingInVisitor)
+{
+	ResourceDatabase dataBase;
+	dataBase.RegisterLoader(".test", std::make_unique<TestLoader>());
+
+	dataBase.Load("Foo.test");
+	dataBase.Load("Bar.test");
+	dataBase.Register(std::make_shared<TestResource>());
+
+	int visited = 0;
+	dataBase.ForEachResource([&](ResourceDescConstPtr p_resource)
+	{
+		visited++;
+		dataBase.Remove(p_resource->id);
+	});
+
+	EXPECT_EQ(visited, 3);
+	EXPECT_EQ(dataBase.GetMemoryUsage(), 0);
+
+	int visitedAfter = 0;
+	dataBase.ForEachResource([&](ResourceDescConstPtr) { visitedAfter++; });
+	EXPECT_EQ(visitedAfter, 0);
+}
+
+TEST_F(ResourceSystemTest, UnloadAllUnloadsEveryFileResource)
+{
+	ResourceDatabase dataBase;
+	dataBase.RegisterLoader(".test", std::make_unique<TestLoader>());
+
+	auto foo = dataBase.Load("Foo.test");
+	auto bar = dataBase.Load("Bar.test");
+	auto memory = dataBase.Register(std::make_shared<TestResource>());
+
+	ResourceEventCounter counter;
+	dataBase.UnloadAll();
+
+	EXPECT_TRUE(foo->state == ResourceState::Unloaded);
+	EXPECT_TRUE(bar->state == ResourceState::Unloaded);
+	EXPECT_TRUE(memory->state == ResourceState::Registered);
+	EXPECT_EQ(counter.unloaded, 2);
+	EXPECT_EQ(dataBase.GetMemoryUsage(), sizeof(TestResource));
+}
+
+TEST_F(ResourceSystemTest, ResourceSystemUnknownPathIsSafe)
+{
+	ResourceSystem resourceSystem;
+	auto dataBase = std::make_unique<ResourceDatabase>();
+	auto loader = std::make_unique<FlakyTestLoader>();
+	auto loaderPtr = loader.get();
+	dataBase->RegisterLoader(".test", std::move(loader));
+	resourceSystem.RegisterDatabase<TestResource>(std::move(dataBase));
+
+	EXPECT_FALSE(resourceSystem.Remove<TestResource>("Missing.test"));
+	EXPECT_EQ(resourceSystem.Copy<TestResource>("Missing.test"), nullptr);
+
+	// Corrupted resource has no data to copy
+	auto corrupted = resourceSystem.Load<TestResource>("Broken.test");
+	EXPECT_TRUE(corrupted.GetState() == ResourceState::Corrupted);
+	EXPECT_EQ(resourceSystem.Copy<TestResource>(corrupted.GetID()), nullptr);
+	EXPECT_EQ(resourceSystem.Copy<TestResource>("Broken.test"), nullptr);
+
+	EXPECT_TRUE(resourceSystem.Remove<TestResource>("Broken.test"));
+	EXPECT_EQ(loaderPtr->loadCalls, 1);
+}
+
+TEST_F(ResourceSystemTest, ResourceSystemRegisterLoader)
+{
+	ResourceSystem resourceSystem;
+	resourceSystem.RegisterDatabase<TestResource>(std::make_unique<ResourceDatabase>());
+
+	resourceSystem.RegisterLoader<TestResource>(".test", std::make_unique<TestLoader>());
+
+	auto handle = resourceSystem.Load<TestResource>("Foo.test");
+	EXPECT_TRUE(handle.GetState() == ResourceState::Loaded);
+	EXPECT_EQ(handle->a, 1);
+
+	resourceSystem.RemoveAll<TestResource>();
+	resourceSystem.UnregisterLoader<TestResource>(".test");
+}
+
+TEST_F(ResourceSystemTest, InvalidHandleIsSafe)
+{
+	TestResourceHandle handle;
+	EXPECT_FALSE(handle.IsValid());
+	EXPECT_EQ(handle.GetID(), InvalidID);
+	EXPECT_TRUE(handle.GetPath().empty());
+	EXPECT_TRUE(handle.GetState() == ResourceState::Unmanaged);
+	EXPECT_TRUE(handle.GetOrigin() == ResourceOrigin::Memory);
+	EXPECT_EQ(handle.GetSize(), 0);
+	EXPECT_EQ(handle.GetData(), nullptr);
+	EXPECT_EQ(handle.operator->(), nullptr);
+	EXPECT_TRUE(handle == nullptr);
+
+	TestResourceHandle nullHandle = nullptr;
+	EXPECT_FALSE(nullHandle.IsValid());
+
+	// Move leaves the source empty, copy shares the descriptor
+	TestResourceHandle source = std::make_shared<TestResource>();
+	TestResourceHandle copy = source;
+	EXPECT_EQ(copy.GetData(), source.GetData());
+
+	TestResourceHandle moved = std::move(source);
+	EXPECT_TRUE(moved.IsValid());
+	EXPECT_FALSE(source.IsValid());
+	EXPECT_EQ(moved.GetData(), copy.GetData());
 }

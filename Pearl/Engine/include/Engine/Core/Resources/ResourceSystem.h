@@ -113,6 +113,8 @@ namespace PrCore {
 		//-----------------------------------------------------------------------------
 		// Copies the IResourceData and returns the pointer it does not register the data into the database
 		// The data has to be registered manually by callig Register()
+		// Returns nullptr if the resource is not registered or its data is not available (e.g. corrupted)
+		// IMPORTANT!! Copy uses T copy constructor, T has to be the concrete type, otherwise the data is sliced
 		template<class T>
 		std::shared_ptr<T> Copy(ResourceID p_sourceId);
 
@@ -135,7 +137,7 @@ namespace PrCore {
 		//-----------------------------------------------------------------------------
 		//Registers the loaders
 		template<class T>
-		void RegisterLoader(const std::string& p_fileExtension, IResourceDataLoader* p_loader);
+		void RegisterLoader(const std::string& p_fileExtension, std::unique_ptr<IResourceDataLoader> p_loader);
 
 		template<class T>
 		void UnregisterLoader(const std::string& p_fileExtension);

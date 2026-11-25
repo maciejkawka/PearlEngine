@@ -99,8 +99,11 @@ namespace PrCore {
 	bool ResourceSystem::Remove(const std::string& p_path)
 	{
 		static_assert(std::is_base_of<IResourceData, T>::value, "T has to be base of IResourceData.");
-		ResourceID id = GetResourceDatabase<T>()->GetMetadata(p_path)->id;
-		return GetResourceDatabase<T>()->Remove(id);
+		auto resourceDesc = GetResourceDatabase<T>()->GetMetadata(p_path);
+		if (resourceDesc == nullptr)
+			return false;
+
+		return GetResourceDatabase<T>()->Remove(resourceDesc->id);
 	}
 
 	template<class T>
@@ -136,16 +139,22 @@ namespace PrCore {
 	std::shared_ptr<T> ResourceSystem::Copy(ResourceID p_sourceId)
 	{
 		static_assert(std::is_base_of<IResourceData, T>::value, "T has to be base of IResourceData.");
-		auto resourceData = GetResourceDatabase<T>()->Get(p_sourceId)->data;
-		return std::make_shared<T>(*std::static_pointer_cast<T>(resourceData));
+		auto resourceDesc = GetResourceDatabase<T>()->Get(p_sourceId);
+		if (resourceDesc == nullptr || resourceDesc->data == nullptr)
+			return nullptr;
+
+		return std::make_shared<T>(*std::static_pointer_cast<T>(resourceDesc->data));
 	}
 
 	template<class T>
 	std::shared_ptr<T> ResourceSystem::Copy(const std::string& p_path)
 	{
 		static_assert(std::is_base_of<IResourceData, T>::value, "T has to be base of IResourceData.");
-		auto resourceData = GetResourceDatabase<T>()->Get(p_path)->data;
-		return std::make_shared<T>(*std::static_pointer_cast<T>(resourceData));
+		auto resourceDesc = GetResourceDatabase<T>()->Get(p_path);
+		if (resourceDesc == nullptr || resourceDesc->data == nullptr)
+			return nullptr;
+
+		return std::make_shared<T>(*std::static_pointer_cast<T>(resourceDesc->data));
 	}
 
 	template<class T>
@@ -170,10 +179,10 @@ namespace PrCore {
 	}
 
 	template<class T>
-	void ResourceSystem::RegisterLoader(const std::string& p_fileExtension, IResourceDataLoader* p_loader)
+	void ResourceSystem::RegisterLoader(const std::string& p_fileExtension, std::unique_ptr<IResourceDataLoader> p_loader)
 	{
 		static_assert(std::is_base_of<IResourceData, T>::value, "T has to be base of IResourceData.");
-		GetResourceDatabase<T>()->RegisterLoader(p_fileExtension, p_loader);
+		GetResourceDatabase<T>()->RegisterLoader(p_fileExtension, std::move(p_loader));
 	}
 
 	template<class T>
