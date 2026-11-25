@@ -8,8 +8,9 @@
 namespace Mock {
 
 	class MockLogger : public PrCore::Utils::ILogger {
-		void Log(std::string_view msg) override {}
-		void Warning(std::string_view msg) override {}
-		void Error(std::string_view msg) override { GTEST_FATAL_FAILURE_(std::string{ msg }.data()); }
+	public:
+		MOCK_METHOD(void, Log, (std::string_view), (override));
+		MOCK_METHOD(void, Warning, (std::string_view), (override));
+		MOCK_METHOD(void, Error, (std::string_view), (override));
 	};
 }

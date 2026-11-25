@@ -7,84 +7,77 @@
 using namespace PrCore;
 
 // Defined in the FileSystem.cpp
-extern PHYSFS_File* ToPhys(FileHandle p_handle);
+namespace PrCore::Detail {
+	extern PHYSFS_File* ToPhys(FileHandle p_handle);
+	extern void         PrintPhysError();
+	extern FileStats    ToFileStats(const PHYSFS_Stat& p_stat);
+}
 
 PrFile::~PrFile()
 {
-	PHYSFS_close(ToPhys(m_handle));
+	if (m_handle == nullptr)
+		return;
+
+	if (!PHYSFS_close(Detail::ToPhys(m_handle)))
+		Detail::PrintPhysError();
 }
 
-size_t PrCore::PrFile::Read(void* p_buffer, size_t p_length)
+int64_t PrFile::Read(void* p_buffer, size_t p_length)
 {
 	PR_ASSERT(p_buffer, "Buffer is invalid");
 
-	int readBytes = PHYSFS_readBytes(ToPhys(m_handle), p_buffer, p_length);
-	if (readBytes == -1)
-		PrintError();
+	int64_t readBytes = PHYSFS_readBytes(Detail::ToPhys(m_handle), p_buffer, p_length);
+	if (readBytes < 0)
+	{
+		Detail::PrintPhysError();
+		return 0;
+	}
 
-	return readBytes;
+	return static_cast<size_t>(readBytes);
 }
 
-int PrCore::PrFile::Seek(size_t p_pos)
+bool PrFile::Seek(uint64_t p_pos)
 {
-	int error = PHYSFS_seek(ToPhys(m_handle), p_pos);
-	if (!error)
-		PrintError();
+	if (!PHYSFS_seek(Detail::ToPhys(m_handle), p_pos))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
 
-	return error;
+	return true;
 }
 
-int PrCore::PrFile::Tell()
+int64_t PrFile::Tell()
 {
-	int pos = PHYSFS_tell(ToPhys(m_handle));
-	if (pos == -1)
-		PrintError();
+	int64_t pos = PHYSFS_tell(Detail::ToPhys(m_handle));
+	if (pos < 0)
+		Detail::PrintPhysError();
 
 	return pos;
 }
 
-bool PrCore::PrFile::IsEof()
+bool PrFile::IsEof()
 {
-	return PHYSFS_eof(ToPhys(m_handle));
+	return PHYSFS_eof(Detail::ToPhys(m_handle));
 }
 
-int PrCore::PrFile::GetSize()
+int64_t PrFile::GetSize()
 {
-	int size = PHYSFS_fileLength(ToPhys(m_handle));
-	if (size == -1)
-		PrintError();
+	int64_t size = PHYSFS_fileLength(Detail::ToPhys(m_handle));
+	if (size < 0)
+		Detail::PrintPhysError();
 
 	return size;
 }
 
-FileStats PrCore::PrFile::GetStat()
+FileStats PrFile::GetStat()
 {
 	PHYSFS_Stat physStat;
 	if (!PHYSFS_stat(m_path.c_str(), &physStat))
 	{
-		PrintError();
-		return FileStats();
+		Detail::PrintPhysError();
+		return FileStats{};
 	}
-	else
-	{
-		FileStats prStat;
-		prStat.accessTime = physStat.accesstime;
-		prStat.createTime = physStat.createtime;
-		prStat.fileSize = physStat.filesize;
-		prStat.modTime = physStat.modtime;
-		prStat.readOnly = physStat.readonly;
-		prStat.type = static_cast<FileType>(physStat.filetype);
 
-		return prStat;
-	}
-}
-
-void PrCore::PrFile::PrintError()
-{
-	PHYSFS_ErrorCode errorCode = PHYSFS_getLastErrorCode();
-	if (errorCode != PHYSFS_ErrorCode::PHYSFS_ERR_OK)
-	{
-		auto error = PHYSFS_getErrorByCode(errorCode);
-		PRLOG_ERROR("Filesystem error: {}", error);
-	}
+	return Detail::ToFileStats(physStat);
 }

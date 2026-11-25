@@ -5,122 +5,185 @@
 #include "physfs/physfs.h"
 
 using namespace PrCore;
-	
-PHYSFS_File* ToPhys(FileHandle p_handle)
+
+// Shared with FileWrapper.cpp
+namespace PrCore::Detail {
+
+	PHYSFS_File* ToPhys(FileHandle p_handle)
+	{
+		return reinterpret_cast<PHYSFS_File*>(p_handle);
+	}
+
+	void PrintPhysError()
+	{
+		PHYSFS_ErrorCode errorCode = PHYSFS_getLastErrorCode();
+		if (errorCode != PHYSFS_ERR_OK)
+		{
+			auto error = PHYSFS_getErrorByCode(errorCode);
+			PRLOG_ERROR("Filesystem error: {}", error);
+		}
+	}
+
+	FileStats ToFileStats(const PHYSFS_Stat& p_stat)
+	{
+		FileStats prStat;
+		prStat.accessTime = p_stat.accesstime;
+		prStat.createTime = p_stat.createtime;
+		prStat.fileSize = p_stat.filesize;
+		prStat.modTime = p_stat.modtime;
+		prStat.readOnly = p_stat.readonly != 0;
+
+		switch (p_stat.filetype)
+		{
+		case PHYSFS_FILETYPE_REGULAR:   prStat.type = FileType::RegularFile; break;
+		case PHYSFS_FILETYPE_DIRECTORY: prStat.type = FileType::Directory;   break;
+		case PHYSFS_FILETYPE_SYMLINK:   prStat.type = FileType::Symlink;     break;
+		default:                        prStat.type = FileType::Other;       break;
+		}
+
+		return prStat;
+	}
+}
+
+// PhysFS expects NULL-terminated strings, string_view does not guarantee that.
+inline const char* AsCStr(std::string_view p_view)
 {
-	return reinterpret_cast<PHYSFS_File*>(p_handle);
+	PR_ASSERT(p_view.data() == nullptr || p_view.data()[p_view.size()] == '\0',
+		"string_view passed to FileSystem must be null-terminated");
+	return p_view.data();
 }
 
 FileSystem::FileSystem()
 {
-	PHYSFS_init(NULL);
+	if (!PHYSFS_init(NULL))
+		Detail::PrintPhysError();
 }
 
 FileSystem::~FileSystem()
 {
-	PHYSFS_deinit();
+	if (!PHYSFS_deinit())
+		Detail::PrintPhysError();
 }
 
-void FileSystem::PrintError()
+bool FileSystem::MountDir(std::string_view p_path, std::string_view p_mountPoint, bool p_appendToPath)
 {
-	PHYSFS_ErrorCode errorCode = PHYSFS_getLastErrorCode();
-	if (errorCode != PHYSFS_ErrorCode::PHYSFS_ERR_OK)
+	if (!PHYSFS_mount(AsCStr(p_path), AsCStr(p_mountPoint), p_appendToPath ? 1 : 0))
 	{
-		auto error = PHYSFS_getErrorByCode(errorCode);
-		PRLOG_ERROR("Filesystem error: {}", error);
-	}
-}
-
-void FileSystem::MountDir(std::string_view p_path, std::string_view p_mountPoint, int p_priorityIndex)
-{
-	if(!PHYSFS_mount(p_path.data(), p_mountPoint.data(), p_priorityIndex))
-		PrintError();
-}
-
-void FileSystem::UnmountDir(std::string_view p_path)
-{
-	if(!PHYSFS_unmount(p_path.data()))
-		PrintError();
-}
-
-void FileSystem::OpenArchive(std::string_view p_path, std::string_view p_mountPoint)
-{
-	if(!PHYSFS_mount(p_path.data(), p_mountPoint.data(), 1))
-		PrintError();
-}
-
-void FileSystem::CloseArchive(std::string_view p_path)
-{
-	if(!PHYSFS_unmount(p_path.data()))
-		PrintError();
-}
-
-void FileSystem::SetWriteDir(std::string_view p_path)
-{
-	if(!PHYSFS_setWriteDir(p_path.data()))
-		PrintError();
-}
-
-std::string_view PrCore::FileSystem::GetWriteDir()
-{
-	return PHYSFS_getWriteDir();
-}
-
-const std::vector<std::string_view> FileSystem::GetMountPaths()
-{
-	std::vector<std::string_view> retVec;
-	for (auto it = PHYSFS_getSearchPath(); *it != NULL; ++it)
-	{
-		if (*it != nullptr)
-			retVec.push_back(*it);
+		Detail::PrintPhysError();
+		return false;
 	}
 
+	return true;
+}
+
+bool FileSystem::UnmountDir(std::string_view p_path)
+{
+	if (!PHYSFS_unmount(AsCStr(p_path)))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
+
+	return true;
+}
+
+bool FileSystem::OpenArchive(std::string_view p_path, std::string_view p_mountPoint)
+{
+	return true;
+}
+
+bool FileSystem::CloseArchive(std::string_view p_path)
+{
+	return true;
+}
+
+bool FileSystem::SetWriteDir(std::string_view p_path)
+{
+	if (!PHYSFS_setWriteDir(AsCStr(p_path)))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
+
+	return true;
+}
+
+std::string_view FileSystem::GetWriteDir()
+{
+	const char* writeDir = PHYSFS_getWriteDir();
+	return writeDir ? std::string_view{ writeDir } : std::string_view{};
+}
+
+std::vector<std::string> FileSystem::GetMountPaths()
+{
+	std::vector<std::string> retVec;
+
+	char** searchPath = PHYSFS_getSearchPath();
+	if (searchPath == nullptr)
+	{
+		Detail::PrintPhysError();
+		return retVec;
+	}
+
+	for (char** it = searchPath; *it != nullptr; ++it)
+		retVec.emplace_back(*it);
+
+	PHYSFS_freeList(searchPath);
 	return retVec;
 }
 
-void FileSystem::CreateDir(std::string_view p_path)
+bool FileSystem::CreateDir(std::string_view p_path)
 {
-	if(!PHYSFS_mkdir(p_path.data()))
-		PrintError();
+	if (!PHYSFS_mkdir(AsCStr(p_path)))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
+
+	return true;
 }
 
-void FileSystem::DeleteDir(std::string_view p_path)
+bool FileSystem::DeleteDir(std::string_view p_path)
 {
-	if(!PHYSFS_delete(p_path.data()))
-		PrintError();
+	if (!PHYSFS_delete(AsCStr(p_path)))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
+
+	return true;
 }
 
 bool FileSystem::IsDir(std::string_view p_path)
 {
 	PHYSFS_Stat stat;
-	if (!PHYSFS_stat(p_path.data(), &stat))
-	{
-		PrintError();
+	if (!PHYSFS_stat(AsCStr(p_path), &stat))
 		return false;
-	}
 
 	return stat.filetype == PHYSFS_FILETYPE_DIRECTORY;
 }
 
-void FileSystem::FileDelete(std::string_view p_path)
+bool FileSystem::FileDelete(std::string_view p_path)
 {
-	if(!PHYSFS_delete(p_path.data()))
-		PrintError();
+	if (!PHYSFS_delete(AsCStr(p_path)))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
+
+	return true;
 }
 
 bool FileSystem::FileExist(std::string_view p_path)
 {
-	return PHYSFS_exists(p_path.data());
+	return PHYSFS_exists(AsCStr(p_path)) != 0;
 }
 
 bool FileSystem::IsFile(std::string_view p_path)
 {
 	PHYSFS_Stat stat;
-	if (!PHYSFS_stat(p_path.data(), &stat))
-	{
-		PrintError();
+	if (!PHYSFS_stat(AsCStr(p_path), &stat))
 		return false;
-	}
 
 	return stat.filetype == PHYSFS_FILETYPE_REGULAR;
 }
@@ -128,38 +191,27 @@ bool FileSystem::IsFile(std::string_view p_path)
 FileStats FileSystem::GetStat(std::string_view p_path)
 {
 	PHYSFS_Stat physStat;
-	if (!PHYSFS_stat(p_path.data(), &physStat))
+	if (!PHYSFS_stat(AsCStr(p_path), &physStat))
 	{
-		PrintError();
+		Detail::PrintPhysError();
 		return FileStats();
 	}
-	else
-	{
-		FileStats prStat;
-		prStat.accessTime = physStat.accesstime;
-		prStat.createTime = physStat.createtime;
-		prStat.fileSize = physStat.filesize;
-		prStat.modTime = physStat.modtime;
-		prStat.readOnly = physStat.readonly;
-		prStat.type = static_cast<FileType>(physStat.filetype);
 
-		return prStat;
-	}
+	return Detail::ToFileStats(physStat);
 }
 
 std::vector<std::string> FileSystem::EnumerateFiles(std::string_view p_path)
 {
-	char** rc = PHYSFS_enumerateFiles(p_path.data());
-	char** i;
-	
+	char** rc = PHYSFS_enumerateFiles(AsCStr(p_path));
 	if (rc == nullptr)
+	{
+		Detail::PrintPhysError();
 		return std::vector<std::string>();
+	}
 
 	std::vector<std::string> retVec;
-	for (auto i = rc; *i != NULL; i++)
-	{
-		retVec.push_back(*i);
-	}
+	for (char** it = rc; *it != nullptr; ++it)
+		retVec.emplace_back(*it);
 
 	PHYSFS_freeList(rc);
 	return retVec;
@@ -167,7 +219,8 @@ std::vector<std::string> FileSystem::EnumerateFiles(std::string_view p_path)
 
 std::string_view FileSystem::GetExecutablePath()
 {
-	return PHYSFS_getBaseDir();
+	const char* baseDir = PHYSFS_getBaseDir();
+	return baseDir ? std::string_view{ baseDir } : std::string_view{};
 }
 
 PrFilePtr FileSystem::OpenFileWrapper(std::string_view p_path)
@@ -176,111 +229,135 @@ PrFilePtr FileSystem::OpenFileWrapper(std::string_view p_path)
 	if (handle == nullptr)
 		return nullptr;
 
-	auto file = std::make_shared<PrFile>(handle, std::string_view{ p_path });
-	return file;
+	return std::make_shared<PrFile>(handle, p_path);
 }
 
 FileHandle FileSystem::FileOpen(std::string_view p_path, FileOpenMode p_fileOpenMode)
 {
-	FileHandle handle;
-	if (p_fileOpenMode == FileOpenMode::Append)
+	const char* path = AsCStr(p_path);
+
+	FileHandle handle = nullptr;
+	switch (p_fileOpenMode)
 	{
-		handle = PHYSFS_openAppend(p_path.data());
-	}
-	else if (p_fileOpenMode == FileOpenMode::Write)
-	{
-		handle = PHYSFS_openWrite(p_path.data());
-	}
-	else if (p_fileOpenMode == FileOpenMode::Read)
-	{
-		handle = PHYSFS_openRead(p_path.data());
-	}
-	else
-	{
-		PRLOG_ERROR("Cannot open file {}, invalid FileOpenMode", p_path);
-		return FileHandle{};
+	case FileOpenMode::Append:
+		handle = PHYSFS_openAppend(path);
+		break;
+	case FileOpenMode::Write:
+		handle = PHYSFS_openWrite(path);
+		break;
+	case FileOpenMode::Read:
+		handle = PHYSFS_openRead(path);
+		break;
+	default:
+		PRLOG_ERROR("Cannot open file {}, invalid FileOpenMode", path);
+		return nullptr;
 	}
 
 	if (handle == nullptr)
-		PrintError();
+	{
+		PRLOG_ERROR("Cannot open file {}", path);
+		Detail::PrintPhysError();
+	}
 
 	return handle;
 }
 
-void FileSystem::FileClose(FileHandle p_handle)
+bool FileSystem::FileClose(FileHandle p_handle)
 {
-	if(!PHYSFS_close(ToPhys(p_handle)))
-		PrintError();
+	if (p_handle == nullptr)
+		return false;
+
+	if (!PHYSFS_close(Detail::ToPhys(p_handle)))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
+
+	return true;
 }
 
-size_t FileSystem::FileRead(FileHandle p_handle, void* p_buffer, size_t p_length)
+int64_t FileSystem::FileRead(FileHandle p_handle, void* p_buffer, size_t p_length)
 {
+	PR_ASSERT(p_handle, "File handle is invalid");
 	PR_ASSERT(p_buffer, "Buffer is invalid");
 
-	int readBytes = PHYSFS_readBytes(ToPhys(p_handle), p_buffer, p_length);
-	if(readBytes == -1)
-		PrintError();
-	
-	return readBytes;
+	int64_t readBytes = PHYSFS_readBytes(Detail::ToPhys(p_handle), p_buffer, p_length);
+	if (readBytes < 0)
+	{
+		Detail::PrintPhysError();
+		return 0;
+	}
+
+	return static_cast<size_t>(readBytes);
 }
 
-size_t FileSystem::FileWrite(FileHandle p_handle, const void* p_buffer, size_t p_length)
+int64_t FileSystem::FileWrite(FileHandle p_handle, const void* p_buffer, size_t p_length)
 {
+	PR_ASSERT(p_handle, "File handle is invalid");
 	PR_ASSERT(p_buffer, "Buffer is invalid");
 
-	int writeBytes = PHYSFS_writeBytes(ToPhys(p_handle), p_buffer, p_length);
-	if (writeBytes == -1)
-		PrintError();
-	
-	return writeBytes;
+	int64_t writeBytes = PHYSFS_writeBytes(Detail::ToPhys(p_handle), p_buffer, p_length);
+	if (writeBytes < 0)
+	{
+		Detail::PrintPhysError();
+		return 0;
+	}
+
+	return static_cast<size_t>(writeBytes);
 }
 
-int FileSystem::FileSeek(FileHandle p_handle, size_t p_pos)
+bool FileSystem::FileSeek(FileHandle p_handle, uint64_t p_pos)
 {
-	int error = PHYSFS_seek(ToPhys(p_handle), p_pos);
-	if(!error)
-		PrintError();
+	if (!PHYSFS_seek(Detail::ToPhys(p_handle), p_pos))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
 
-	return error;
+	return true;
 }
 
-int FileSystem::FileTell(FileHandle p_handle)
+int64_t FileSystem::FileTell(FileHandle p_handle)
 {
-	int pos = PHYSFS_tell(ToPhys(p_handle));
-	if (pos == -1)
-		PrintError();
+	int64_t pos = PHYSFS_tell(Detail::ToPhys(p_handle));
+	if (pos < 0)
+		Detail::PrintPhysError();
 
 	return pos;
 }
 
-int FileSystem::FileSize(FileHandle p_handle)
+int64_t FileSystem::FileSize(FileHandle p_handle)
 {
-	int size = PHYSFS_fileLength(ToPhys(p_handle));
-	if (size == -1)
-		PrintError();
+	int64_t size = PHYSFS_fileLength(Detail::ToPhys(p_handle));
+	if (size < 0)
+		Detail::PrintPhysError();
 
 	return size;
 }
 
 bool FileSystem::FileEOF(FileHandle p_handle)
 {
-	return PHYSFS_eof(ToPhys(p_handle));
+	return PHYSFS_eof(Detail::ToPhys(p_handle)) != 0;
 }
 
 bool FileSystem::FileSetBuffer(FileHandle p_handle, size_t p_bufferSize)
 {
-	int error = PHYSFS_setBuffer(ToPhys(p_handle), p_bufferSize);
-	if (!error)
-		PrintError();
+	if (!PHYSFS_setBuffer(Detail::ToPhys(p_handle), p_bufferSize))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
 
-	return error;
+	return true;
 }
 
 bool FileSystem::FileFlush(FileHandle p_handle)
 {
-	int error = PHYSFS_flush(ToPhys(p_handle));
-	if (!error)
-		PrintError();
-
-	return error;
+	if (!PHYSFS_flush(Detail::ToPhys(p_handle)))
+	{
+		Detail::PrintPhysError();
+		return false;
+	}
+	
+	return true;
 }

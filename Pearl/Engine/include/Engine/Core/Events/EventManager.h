@@ -136,7 +136,7 @@ namespace PrCore {
 		using Fn = std::decay_t<F>;
 		static_assert(std::is_invocable_v<Fn&, const E&>, "Event handler must be callable as: void(const EventType&)");
 
-		PR_ASSERT(p_obj != nullptr, "Cannot subscribe a nullptr object");
+		PR_ASSERT(p_owner != nullptr, "Cannot subscribe a nullptr owner");
 
 		Listener listener;
 		listener.owner = p_owner;

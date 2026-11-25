@@ -19,13 +19,20 @@ PrCore::IResourceDataPtr ConvexMeshLoader::LoadResource(const std::string& p_pat
 	if (!file)
 		return nullptr;
 
-	auto size = pFileSystem->FileSize(file);
-	uint8_t* buff = new uint8_t[size];
-	pFileSystem->FileRead(file, buff, size);
-	pFileSystem->FileClose(file);
+	const size_t size = pFileSystem->FileSize(file);
+	if (size <= 0)
+	{
+		pFileSystem->FileClose(file);
+		return nullptr;
+	}
 
-	auto convexMeshPtr = PrSystems::Get<PrPhysics::PhysicsSystem>()->CreateConvexMesh(buff, size);
-	delete[] buff;
+	std::vector<uint8_t> buff(size);
+	const size_t readBytes = pFileSystem->FileRead(file, buff.data(), buff.size());
+	pFileSystem->FileClose(file);
+	if (readBytes != buff.size())
+		return nullptr;
+
+	auto convexMeshPtr = PrSystems::Get<PrPhysics::PhysicsSystem>()->CreateConvexMesh(buff.data(), buff.size());
 
 	return convexMeshPtr;
 }

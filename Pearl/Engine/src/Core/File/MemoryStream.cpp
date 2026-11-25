@@ -55,11 +55,9 @@ size_t MemoryStream::Read(void* p_data, size_t p_size)
 		return m_pointerPos;
 	}
 
-	if (p_size + m_pointerPos > m_size)
-		return m_pointerPos;
-
-	if (p_size == 0)
-		p_size = m_size;
+	const size_t remaining = m_size - m_pointerPos;
+	if (p_size == 0 || p_size > remaining)
+		p_size = remaining;
 
 	std::memcpy(p_data, m_data + m_pointerPos, p_size);
 	m_pointerPos += p_size;
@@ -78,7 +76,7 @@ size_t MemoryStream::Write(const void* p_data, size_t p_size)
 		return m_pointerPos;
 	}
 
-	if (p_size + m_pointerPos > m_size)
+	if (p_size > m_size - m_pointerPos)
 		return m_pointerPos;
 
 	std::memcpy(m_data + m_pointerPos, p_data, p_size);
@@ -102,47 +100,36 @@ void MemoryStream::Close(bool p_deleteStream)
 	if (m_data == nullptr)
 		return;
 
-	Clear();
 	if (p_deleteStream)
-		delete m_data;
+		delete[] m_data;
+
 	m_data = nullptr;
+	m_size = 0;
+	m_pointerPos = 0;
 }
 
 std::string MemoryStream::GetLine(size_t p_dataSize, char delim)
 {
-	if (m_data == nullptr)
+	if (m_data == nullptr || m_pointerPos >= m_size)
 		return std::string();
 
-	if (p_dataSize + m_pointerPos > m_size)
-		p_dataSize = m_size - m_pointerPos;
+	const size_t remaining = m_size - m_pointerPos;
+	if (p_dataSize > remaining)
+		p_dataSize = remaining;
 
-	auto foundChar = std::memchr(m_data + m_pointerPos, (int)delim, p_dataSize);
+	const char* begin = reinterpret_cast<const char*>(m_data + m_pointerPos);
+	const void* foundChar = std::memchr(begin, static_cast<int>(static_cast<unsigned char>(delim)), p_dataSize);
 
 	if (foundChar)
 	{
-		auto indexDiff = static_cast<unsigned char*>(foundChar) - (m_data + m_pointerPos);
-
-		char* data = new char[indexDiff];
-		std::memcpy(data, m_data + m_pointerPos, indexDiff);
-		m_pointerPos += indexDiff;
-
-		auto returnString = std::string(data, indexDiff);
-		delete[] data;
-
-		return returnString;
+		const size_t lineSize = static_cast<const char*>(foundChar) - begin;
+		// Consume the delimiter as well
+		m_pointerPos += lineSize + 1;
+		return std::string(begin, lineSize);
 	}
-	else
-	{
-		auto memorySize = m_size - m_pointerPos;
-		char* data = new char[memorySize];
-		std::memcpy(data, m_data + m_pointerPos, memorySize);
-		m_pointerPos = m_size;
 
-		auto returnString = std::string(data, memorySize);
-		delete[] data;
-
-		return  returnString;
-	}
+	m_pointerPos += p_dataSize;
+	return std::string(begin, p_dataSize);
 }
 
 int MemoryStream::Peek()
@@ -150,10 +137,10 @@ int MemoryStream::Peek()
 	if (m_data == nullptr)
 		return INT_MAX;
 
-	if (m_pointerPos + 1 > m_size)
+	if (m_pointerPos >= m_size)
 		return INT_MAX;
 
-	return static_cast<int>(*(m_data + m_pointerPos + 1));
+	return static_cast<int>(m_data[m_pointerPos]);
 }
 
 bool MemoryStream::End()

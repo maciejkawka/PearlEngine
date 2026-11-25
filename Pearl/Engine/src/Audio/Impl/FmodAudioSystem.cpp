@@ -28,7 +28,14 @@ namespace PrAudio {
 		if (!file)
 			return FMOD_ERR_FILE_NOTFOUND;
 
-		*filesize = pFileSystem->FileSize(file);
+		const int64_t size = pFileSystem->FileSize(file);
+		if (size < 0)
+		{
+			pFileSystem->FileClose(file);
+			return FMOD_ERR_FILE_BAD;
+		}
+
+		*filesize = static_cast<unsigned int>(size);
 		*handle = file;
 		return FMOD_OK;
 	}
@@ -49,7 +56,7 @@ namespace PrAudio {
 	)
 	{
 		auto pFileSystem = PrSystems::Get<PrCore::FileSystem>();
-		*bytesread = pFileSystem->FileRead(handle, buffer, sizebytes);
+		*bytesread = static_cast<unsigned int>(pFileSystem->FileRead(handle, buffer, sizebytes));
 
 		if (*bytesread < sizebytes)
 		{
@@ -64,7 +71,8 @@ namespace PrAudio {
 
 	FMOD_RESULT F_CALL FmodSeekCallback(void* handle, unsigned int pos, void* userdata)
 	{
-		PrSystems::Get<PrCore::FileSystem>()->FileSeek(handle, pos);
+		if (!PrSystems::Get<PrCore::FileSystem>()->FileSeek(handle, pos))
+			return FMOD_ERR_FILE_COULDNOTSEEK;
 		return FMOD_OK;
 	}
 	//////////////////////
