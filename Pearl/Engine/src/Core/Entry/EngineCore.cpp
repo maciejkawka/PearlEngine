@@ -338,7 +338,8 @@ namespace PrCore {
 			scene->Update(deltaTime);
 
 			// Fix Time Physics Update
-			m_physicsStepAccumulator += deltaTime;
+			// Max 5 frames accumulation to avoid physics artefacts
+			m_physicsStepAccumulator = std::min(m_physicsStepAccumulator + deltaTime, m_physicsFixStep * m_physicsMaxStepsPerFrame);
 			while (m_physicsStepAccumulator >= m_physicsFixStep)
 			{
 				scene->PhysicsUpdate(m_physicsFixStep);

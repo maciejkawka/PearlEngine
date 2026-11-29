@@ -11,6 +11,10 @@ namespace PrPhysics {
 		PhysTriangleMesh(physx::PxTriangleMesh* p_triangleMesh);
 		~PhysTriangleMesh();
 
+		// Owns the native PhysX mesh - copying would release it twice
+		PhysTriangleMesh(const PhysTriangleMesh&) = delete;
+		PhysTriangleMesh& operator=(const PhysTriangleMesh&) = delete;
+
 		size_t               GetVerticesCount() const override;
 		size_t	             GetTrianglesCount() const override;
 		const void*          GetVertices() const override;

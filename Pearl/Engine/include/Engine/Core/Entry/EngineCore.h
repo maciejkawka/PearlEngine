@@ -18,6 +18,8 @@ namespace PrCore {
 		IGameFramework*            m_game;
 
 		const float m_physicsFixStep = 1.0f / 60.0f;
+		// Upper bound of fixed steps run in one frame, prevents the simulation from falling further behind after a long frame
+		const int   m_physicsMaxStepsPerFrame = 5;
 		float       m_physicsStepAccumulator;
 	};
 	using EngineCorePtr = std::unique_ptr<EngineCore>;

@@ -61,7 +61,7 @@ namespace PrPhysics {
 		virtual ~IRigidBody() = default;
 
 		virtual void                      SetCMassLocalPose(const Transform& p_transform) = 0;
-		virtual const Transform&          GetCMassLocalPose() const = 0;
+		virtual Transform                 GetCMassLocalPose() const = 0;
 
 		virtual void                      SetMass(float p_mass) = 0;
 		virtual float                     GetMass() const = 0;

@@ -19,21 +19,50 @@ PhysFactory::PhysFactory(physx::PxPhysics* p_physics):
 PrPhysics::IRigidStaticPtr PhysFactory::CreateRigidStatic(const Transform& p_transform)
 {
 	auto pxRigidStatic = m_physics->createRigidStatic(ToPxTransform(p_transform));
-	return  std::make_shared<PhysRigidBodyStatic>(pxRigidStatic);
+	if (!pxRigidStatic)
+	{
+		PRLOG_ERROR("Cannot create IRigidStatic!");
+		return nullptr;
+	}
+
+	return std::make_shared<PhysRigidBodyStatic>(pxRigidStatic);
 }
 
 PrPhysics::IRigidBodyDynamicPtr PhysFactory::CreateRigidDynamic(const Transform& p_transform)
 {
 	auto pxRigidBodyDynamic = m_physics->createRigidDynamic(ToPxTransform(p_transform));
+	if (!pxRigidBodyDynamic)
+	{
+		PRLOG_ERROR("Cannot create IRigidBodyDynamic!");
+		return nullptr;
+	}
+
 	return std::make_shared<PhysRigidBodyDynamic>(pxRigidBodyDynamic);
 }
 
 PrPhysics::IShapePtr PhysFactory::CreateShape(const IGeometry& p_geometery, const Material& p_mat, bool p_isExclusive /*= false*/, ShapeFlags p_flags /*= ShapeFlags::Visualization | ShapeFlags::SceneQuery | ShapeFlags::Simulation*/)
 {
 	PxMaterial* material = m_physics->createMaterial(p_mat.staticFriction, p_mat.dynamicFriction, p_mat.restitution);
+	if (!material)
+	{
+		PRLOG_ERROR("Cannot create the material for IShape!");
+		return nullptr;
+	}
+
 	material->setDamping(p_mat.dumping);
+	material->setFlags(CastFlag<PxMaterialFlag::Enum>(p_mat.flag));
 
 	PxShape* pxShape = m_physics->createShape(ToPxGeometry(p_geometery).any(), *material, p_isExclusive, CastFlag<PxShapeFlag::Enum>(p_flags));
+
+	// The shape holds its own reference to the material, drop the one from createMaterial
+	material->release();
+
+	if (!pxShape)
+	{
+		PRLOG_ERROR("Cannot create IShape!");
+		return nullptr;
+	}
+
 	return std::make_shared<PhysShape>(pxShape, p_geometery, p_mat);
 }
 
@@ -41,12 +70,23 @@ PrPhysics::IConvexMeshPtr PhysFactory::CreateConvexMesh(uint8_t* p_data, size_t 
 {
 	PxDefaultMemoryInputData input(p_data, p_size);
 	PxConvexMesh* convexMesh = m_physics->createConvexMesh(input);
+	if (!convexMesh)
+	{
+		PRLOG_ERROR("Cannot create IConvexMesh from data!");
+		return nullptr;
+	}
 
 	return std::make_shared<PhysConvexMesh>(convexMesh);
 }
 
 PrPhysics::IConvexMeshPtr PhysFactory::CreateConvexMesh(PrRenderer::MeshPtr p_mesh)
 {
+	if (!p_mesh)
+	{
+		PRLOG_ERROR("Cannot create IConvexMesh, mesh is null!");
+		return nullptr;
+	}
+
 	auto verts = p_mesh->GetVertices();
 	std::vector<PxVec3> vertices;
 	for (auto& vert : verts)
@@ -71,12 +111,23 @@ PrPhysics::IConvexMeshPtr PhysFactory::CreateConvexMesh(PrRenderer::MeshPtr p_me
 
 	PxDefaultMemoryInputData input(outputStream.getData(), outputStream.getSize());
 	PxConvexMesh* convexMesh = m_physics->createConvexMesh(input);
+	if (!convexMesh)
+	{
+		PRLOG_ERROR("Cannot create IConvexMesh!");
+		return nullptr;
+	}
 
 	return std::make_shared<PhysConvexMesh>(convexMesh);
 }
 
 PrPhysics::ITriangleMeshPtr PhysFactory::CreateTriangleMesh(PrRenderer::MeshPtr p_mesh)
 {
+	if (!p_mesh)
+	{
+		PRLOG_ERROR("Cannot create ITriangleMesh, mesh is null!");
+		return nullptr;
+	}
+
 	auto verts = p_mesh->GetVertices();
 	std::vector<PxVec3> vertices;
 	for (auto& vert : verts)
@@ -104,6 +155,11 @@ PrPhysics::ITriangleMeshPtr PhysFactory::CreateTriangleMesh(PrRenderer::MeshPtr 
 
 	PxDefaultMemoryInputData input(outputStream.getData(), outputStream.getSize());
 	PxTriangleMesh* triangleMesh = m_physics->createTriangleMesh(input);
+	if (!triangleMesh)
+	{
+		PRLOG_ERROR("Cannot create ITriangleMesh!");
+		return nullptr;
+	}
 
 	return std::make_shared<PhysTriangleMesh>(triangleMesh);
 }
@@ -111,7 +167,12 @@ PrPhysics::ITriangleMeshPtr PhysFactory::CreateTriangleMesh(PrRenderer::MeshPtr 
 PrPhysics::ITriangleMeshPtr PhysFactory::CreateTriangleMesh(uint8_t* p_data, size_t p_size)
 {
 	PxDefaultMemoryInputData input(p_data, p_size);
-	PxTriangleMesh* convexMesh = m_physics->createTriangleMesh(input);
+	PxTriangleMesh* triangleMesh = m_physics->createTriangleMesh(input);
+	if (!triangleMesh)
+	{
+		PRLOG_ERROR("Cannot create ITriangleMesh from data!");
+		return nullptr;
+	}
 
-	return std::make_shared<PhysTriangleMesh>(convexMesh);
+	return std::make_shared<PhysTriangleMesh>(triangleMesh);
 }

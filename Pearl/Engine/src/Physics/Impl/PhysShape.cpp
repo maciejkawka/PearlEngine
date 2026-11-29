@@ -26,13 +26,20 @@ PhysShape::PhysShape(physx::PxShape* p_shape, const IGeometry& p_geometry, const
 
 PhysShape::~PhysShape()
 {
-	m_impl->release();
+	PhysShape::ReleaseNativePtr();
 }
 
 void PhysShape::SetGeometry(const IGeometry& p_geometry)
 {
-	p_geometry.Accept(m_visitor);
+	// PhysX does not allow changing the geometry type of an existing shape, a new shape has to be created
+	if (m_geometery && m_geometery->GetType() != p_geometry.GetType())
+	{
+		PRLOG_ERROR("IShape::SetGeometry cannot change geometry type ({} -> {}). Create a new shape instead.", static_cast<int>(m_geometery->GetType()), static_cast<int>(p_geometry.GetType()));
+		return;
+	}
+
 	m_impl->setGeometry(ToPxGeometry(p_geometry).any());
+	p_geometry.Accept(m_visitor);
 }
 
 const PrPhysics::IGeometry* PhysShape::GetGeometry() const
@@ -87,26 +94,16 @@ void* PhysShape::GetNativePtr()
 
 void PhysShape::ReleaseNativePtr()
 {
+	if (!m_impl)
+		return;
+
 	m_impl->release();
+	m_impl = nullptr;
 }
 
 void PhysShape::SetFlag(ShapeFlags p_flag, bool p_value)
 {
 	m_impl->setFlag(CastFlag<PxShapeFlag::Enum>(p_flag), p_value);
-}
-
-void PhysShape::AssignGeometery(const IGeometry* p_geometry)
-{
-	GeometeryVisitor visitor
-	{
-		[&](const SphereGeometry* p_geometery) {m_geometery = std::make_unique<SphereGeometry>(p_geometery->radius); },
-		[&](const PlaneGeometry* p_geometery) {m_geometery = std::make_unique<PlaneGeometry>(); },
-		[&](const CapsuleGeometry* p_geometery) {m_geometery = std::make_unique<CapsuleGeometry>(p_geometery->radius, p_geometery->halfHeight); },
-		[&](const BoxGeometery* p_geometery) {m_geometery = std::make_unique<BoxGeometery>(p_geometery->halfExtents); },
-		[&](const ConvexGeometry* p_geometery) {m_geometery = std::make_unique<ConvexGeometry>(p_geometery->convexMeshHandle, p_geometery->scale); }
-	};
-
-	p_geometry->Accept(visitor);
 }
 
 const PrPhysics::Material& PhysShape::GetMaterial()

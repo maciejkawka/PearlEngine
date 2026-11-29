@@ -11,6 +11,10 @@ namespace PrPhysics {
 		PhysConvexMesh(physx::PxConvexMesh* p_convexMesh);
 		~PhysConvexMesh();
 
+		// Owns the native PhysX mesh - copying would release it twice
+		PhysConvexMesh(const PhysConvexMesh&) = delete;
+		PhysConvexMesh& operator=(const PhysConvexMesh&) = delete;
+
 		virtual	size_t       GetVerticesCount() const override;
 		virtual	size_t	     GetPolygonsCount() const override;
 		virtual const void*  GetVertices() const override;

@@ -12,6 +12,8 @@ PhysTriangleMesh::PhysTriangleMesh(physx::PxTriangleMesh* p_triangleMesh):
 
 PhysTriangleMesh::~PhysTriangleMesh()
 {
+	// Shapes using this mesh hold their own PhysX reference, so it is safe to drop ours
+	PhysTriangleMesh::ReleaseNativePtr();
 }
 
 size_t PhysTriangleMesh::GetVerticesCount() const
@@ -51,5 +53,9 @@ void* PhysTriangleMesh::GetNativePtr()
 
 void PhysTriangleMesh::ReleaseNativePtr()
 {
+	if (!m_impl)
+		return;
+
 	m_impl->release();
+	m_impl = nullptr;
 }

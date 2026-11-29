@@ -16,16 +16,18 @@ PhysRigidBodyStatic::PhysRigidBodyStatic(physx::PxRigidStatic* p_rigidStatic) :
 
 PhysRigidBodyStatic::~PhysRigidBodyStatic()
 {
-	delete m_impl->userData;
-	m_impl->userData = nullptr;
-	m_impl->release();
+	PhysRigidBodyStatic::ReleaseNativePtr();
 }
 
 void PhysRigidBodyStatic::ReleaseNativePtr()
 {
-	delete m_impl->userData;
+	if (!m_impl)
+		return;
+
+	delete static_cast<PrCore::Entity*>(m_impl->userData);
 	m_impl->userData = nullptr;
 	m_impl->release();
+	m_impl = nullptr;
 }
 
 void* PhysRigidBodyStatic::GetNativePtr()
@@ -129,9 +131,7 @@ PhysRigidBodyDynamic::PhysRigidBodyDynamic(physx::PxRigidDynamic* p_rigidDynamic
 
 PhysRigidBodyDynamic::~PhysRigidBodyDynamic()
 {
-	delete m_impl->userData;
-	m_impl->userData = nullptr;
-	m_impl->release();
+	PhysRigidBodyDynamic::ReleaseNativePtr();
 }
 
 void PhysRigidBodyDynamic::SetCMassLocalPose(const Transform& p_transform)
@@ -140,7 +140,7 @@ void PhysRigidBodyDynamic::SetCMassLocalPose(const Transform& p_transform)
 	m_impl->setCMassLocalPose(transform);
 }
 
-const PrPhysics::Transform& PhysRigidBodyDynamic::GetCMassLocalPose() const
+PrPhysics::Transform PhysRigidBodyDynamic::GetCMassLocalPose() const
 {
 	return ToTransform(m_impl->getCMassLocalPose());
 }
@@ -257,7 +257,7 @@ void PhysRigidBodyDynamic::AddTorque(const PrCore::Math::vec3& p_torque, ForceMo
 
 void PhysRigidBodyDynamic::SetForceAndTorque(const PrCore::Math::vec3& p_force, const PrCore::Math::vec3& p_torque, ForceMode p_mode /*= ForceMode::Force*/)
 {
-	m_impl->setForceAndTorque(ToPxVec3(p_torque), ToPxVec3(p_force), CastFlag<physx::PxForceMode::Enum>(p_mode));
+	m_impl->setForceAndTorque(ToPxVec3(p_force), ToPxVec3(p_torque), CastFlag<physx::PxForceMode::Enum>(p_mode));
 }
 
 void PhysRigidBodyDynamic::ClearTorque(ForceMode p_mode /*= ForceMode::Force*/)
@@ -414,9 +414,13 @@ void* PhysRigidBodyDynamic::GetNativePtr()
 
 void PhysRigidBodyDynamic::ReleaseNativePtr()
 {
-	delete m_impl->userData;
+	if (!m_impl)
+		return;
+
+	delete static_cast<PrCore::Entity*>(m_impl->userData);
 	m_impl->userData = nullptr;
 	m_impl->release();
+	m_impl = nullptr;
 }
 
 PrCore::Entity PhysRigidBodyDynamic::GetEntity()

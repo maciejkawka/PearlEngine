@@ -11,6 +11,10 @@ namespace PrPhysics {
 		PhysShape(physx::PxShape* p_shape, const IGeometry& p_geometry, const Material& p_mat);
 		~PhysShape();
 
+		// Owns the native PhysX shape and m_visitor captures this - copying would release it twice
+		PhysShape(const PhysShape&) = delete;
+		PhysShape& operator=(const PhysShape&) = delete;
+
 		void             SetGeometry(const IGeometry& p_geometry) override;
 		const IGeometry* GetGeometry() const override;
 

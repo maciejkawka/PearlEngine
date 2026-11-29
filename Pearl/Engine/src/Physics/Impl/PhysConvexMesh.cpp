@@ -13,6 +13,8 @@ PhysConvexMesh::PhysConvexMesh(physx::PxConvexMesh* p_convexMesh) :
 
 PhysConvexMesh::~PhysConvexMesh()
 {
+	// Shapes using this mesh hold their own PhysX reference, so it is safe to drop ours
+	PhysConvexMesh::ReleaseNativePtr();
 }
 
 size_t PhysConvexMesh::GetVerticesCount() const
@@ -42,5 +44,9 @@ void* PhysConvexMesh::GetNativePtr()
 
 void PhysConvexMesh::ReleaseNativePtr()
 {
+	if (!m_impl)
+		return;
+
 	m_impl->release();
+	m_impl = nullptr;
 }

@@ -37,22 +37,35 @@ static PxDefaultCpuDispatcher*          s_dispatcher = nullptr;
 static PxScene*                         s_scene = nullptr;
 static CollisionDispatcher*             s_simulationCallback = nullptr;
 
-static PxRaycastHit                     s_hitArray[10];
+// Max number of hits reported by a single RaycastAll call
+static constexpr PxU32                  s_maxRaycastHits = 64;
 
-class IgnoreTriggerRaycastCallback : public PxQueryFilterCallback {
+// Optionally skips trigger shapes and reports every other shape with the given hit type.
+// eBLOCK - only the closest hit is reported (Raycast)
+// eTOUCH - every hit along the ray is reported (RaycastAll)
+class RaycastFilterCallback : public PxQueryFilterCallback {
 public:
+	RaycastFilterCallback(bool p_ignoreTriggers, PxQueryHitType::Enum p_hitType) :
+		m_ignoreTriggers(p_ignoreTriggers),
+		m_hitType(p_hitType)
+	{}
+
 	PxQueryHitType::Enum preFilter(const PxFilterData& filterData, const PxShape* shape, const PxRigidActor* actor, PxHitFlags& queryFlags) override
 	{
-		if (shape->getFlags() & PxShapeFlag::eTRIGGER_SHAPE)
+		if (m_ignoreTriggers && (shape->getFlags() & PxShapeFlag::eTRIGGER_SHAPE))
 			return PxQueryHitType::eNONE;
 
-		return PxQueryHitType::eBLOCK;
+		return m_hitType;
 	}
 
 	PxQueryHitType::Enum postFilter(const PxFilterData& filterData, const PxQueryHit& hit, const PxShape* shape, const PxRigidActor* actor) override
 	{
-		return PxQueryHitType::eBLOCK;
+		return m_hitType;
 	}
+
+private:
+	bool                 m_ignoreTriggers;
+	PxQueryHitType::Enum m_hitType;
 };
 
 PhysicsSystem::PhysicsSystem(const PhysicsSettings& p_settings)
@@ -198,7 +211,7 @@ PrPhysics::PhysicsStatistics PhysicsSystem::GetStatistics() const
 
 bool PhysicsSystem::Raycast(const PrCore::Math::vec3& p_origin, const PrCore::Math::vec3& p_dir, float p_maxDistance, RaycastHit& p_rayInfo, bool ignoreTriggerObjects)
 {
-	IgnoreTriggerRaycastCallback customRayFilterCallback; 
+	RaycastFilterCallback customRayFilterCallback(ignoreTriggerObjects, PxQueryHitType::eBLOCK);
 	PxQueryFilterData customRayFilterData;
 	
 	if(ignoreTriggerObjects)
@@ -225,22 +238,23 @@ bool PhysicsSystem::Raycast(const PrCore::Math::vec3& p_origin, const PrCore::Ma
 
 bool PhysicsSystem::RaycastAll(const PrCore::Math::vec3& p_origin, const PrCore::Math::vec3& p_dir, float p_maxDistance, std::vector<RaycastHit>& p_rayInfoVec, bool ignoreTriggerObjects)
 {
+	RaycastFilterCallback customRayFilterCallback(ignoreTriggerObjects, PxQueryHitType::eTOUCH);
 	PxQueryFilterData customRayFilterData;
+	customRayFilterData.flags |= PxQueryFlag::ePREFILTER;
 
-	if (ignoreTriggerObjects)
-		customRayFilterData.flags |= PxQueryFlag::ePREFILTER;
+	PxRaycastHit hitArray[s_maxRaycastHits];
+	PxRaycastBuffer hitBuffer(hitArray, s_maxRaycastHits);
+	s_scene->raycast(ToPxVec3(p_origin), ToPxVec3(p_dir), p_maxDistance, hitBuffer, PxHitFlag::eDEFAULT, customRayFilterData, &customRayFilterCallback);
 
-	PxRaycastBuffer hitBuffer(s_hitArray, 10);
-	bool hasHit = s_scene->raycast(ToPxVec3(p_origin), ToPxVec3(p_dir), p_maxDistance, hitBuffer, PxHitFlag::eDEFAULT, customRayFilterData);
-
-
+	// Assume the vector might be no empty, count only new entries
+	const size_t firstNewHit = p_rayInfoVec.size();
 	for (PxU32 i = 0; i < hitBuffer.nbTouches; ++i)
 	{
 		const PxRaycastHit& raycastHit = hitBuffer.touches[i];
 
 		RaycastHit rayInfo;
 		rayInfo.position = ToVec3(raycastHit.position);
-		rayInfo.normal = ToVec3(raycastHit.normal);;
+		rayInfo.normal = ToVec3(raycastHit.normal);
 		rayInfo.distance = raycastHit.distance;
 
 		rayInfo.entity = ConvertToEntity(raycastHit.actor);
@@ -248,7 +262,12 @@ bool PhysicsSystem::RaycastAll(const PrCore::Math::vec3& p_origin, const PrCore:
 		p_rayInfoVec.push_back(rayInfo);
 	}
 
-	return !p_rayInfoVec.empty();
+	// Sort hits by distance
+	std::sort(p_rayInfoVec.begin() + firstNewHit, p_rayInfoVec.end(), [](const RaycastHit& p_a, const RaycastHit& p_b) {
+		return p_a.distance < p_b.distance;
+	});
+
+	return p_rayInfoVec.size() > firstNewHit;
 }
 
 PrPhysics::ITriangleMeshPtr PhysicsSystem::CreateTriangleMesh(PrRenderer::MeshPtr p_mesh)

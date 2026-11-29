@@ -74,6 +74,9 @@ void PhysicsUpdateSystem::OnComponentDynamicCreated(const ComponentAddedEvent<Ri
 	auto component = p_event.component;
 
 	component->rigidBody = m_physics->CreateRigidDynamic(PrPhysics::Transform{});
+	if (!component->rigidBody)
+		return;
+
 	component->rigidBody->SetEntity(p_event.entity);
 	m_createdActors.push_back(component->rigidBody);
 }
@@ -91,6 +94,9 @@ void PhysicsUpdateSystem::OnComponentStaticCreated(const ComponentAddedEvent<Rig
 	}
 
 	component->rigidBody = m_physics->CreateRigidStatic(physTransform);
+	if (!component->rigidBody)
+		return;
+
 	component->rigidBody->SetEntity(p_event.entity);
 	m_createdActors.push_back(component->rigidBody);
 }

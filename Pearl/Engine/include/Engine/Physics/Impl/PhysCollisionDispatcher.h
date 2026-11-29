@@ -12,15 +12,22 @@ namespace PrPhysics {
 
 	using namespace physx;
 
-	PxFilterFlags ContactReportFilterShader(PxFilterObjectAttributes attributes0, PxFilterData filterData0,
+	inline PxFilterFlags ContactReportFilterShader(PxFilterObjectAttributes attributes0, PxFilterData filterData0,
 		PxFilterObjectAttributes attributes1, PxFilterData filterData1,
 		PxPairFlags& pairFlags, const void* constantBlock, PxU32 constantBlockSize)
 	{
-		pairFlags = PxPairFlag::eSOLVE_CONTACT | PxPairFlag::eDETECT_DISCRETE_CONTACT | PxPairFlag::eTRIGGER_DEFAULT
+		// Trigger pairs are not solved, they only report enter/exit
+		if (PxFilterObjectIsTrigger(attributes0) || PxFilterObjectIsTrigger(attributes1))
+		{
+			pairFlags = PxPairFlag::eTRIGGER_DEFAULT;
+			return PxFilterFlag::eDEFAULT;
+		}
+
+		// Contact points are not used by the collision events, so they are not requested
+		pairFlags = PxPairFlag::eCONTACT_DEFAULT
 			| PxPairFlag::eNOTIFY_TOUCH_FOUND
 			| PxPairFlag::eNOTIFY_TOUCH_PERSISTS
-			| PxPairFlag::eNOTIFY_TOUCH_LOST
-			| PxPairFlag::eNOTIFY_CONTACT_POINTS;
+			| PxPairFlag::eNOTIFY_TOUCH_LOST;
 
 		return PxFilterFlag::eDEFAULT;
 	}
@@ -32,22 +39,32 @@ namespace PrPhysics {
 	public:
 		void onContact(const physx::PxContactPairHeader& pairHeader, const physx::PxContactPair* pairs, physx::PxU32 nbPairs) override
 		{
+			// Removed or deleted actors are reported with a touch lost event, their entity is gone
+			// and the actor pointer may already be released, so skip them before touching userData
+			if (pairHeader.flags & (PxContactPairHeaderFlag::eREMOVED_ACTOR_0 | PxContactPairHeaderFlag::eREMOVED_ACTOR_1))
+				return;
+
+			physx::PxActor* actorA = pairHeader.actors[0];
+			physx::PxActor* actorB = pairHeader.actors[1];
+
+			if (actorA->userData == nullptr || actorB->userData == nullptr)
+				return;
+
+			const CollisionInfo collisionInfo = MakeCollisionInfo(actorA, actorB);
+
 			for (PxU32 i = 0; i < nbPairs; ++i)
 			{
 				const physx::PxContactPair& pair = pairs[i];
-				physx::PxActor* actorA = pairHeader.actors[0];
-				physx::PxActor* actorB = pairHeader.actors[1];
 
-				if (actorA->userData == nullptr || actorB->userData == nullptr)
+				if (pair.flags & (PxContactPairFlag::eREMOVED_SHAPE_0 | PxContactPairFlag::eREMOVED_SHAPE_1))
 					continue;
 
-				const CollisionInfo collisionInfo = MakeCollisionInfo(actorA, actorB);
-
+				// A fast contact can start and end within one step, so the flags are not exclusive
 				if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_FOUND)
 					m_pendingEvents.push_back({ PendingType::CollisionEnter, collisionInfo });
-				else if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_PERSISTS)
+				if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_PERSISTS)
 					m_pendingEvents.push_back({ PendingType::CollisionStay, collisionInfo });
-				else if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_LOST)
+				if (pair.events & PxPairFlag::Enum::eNOTIFY_TOUCH_LOST)
 					m_pendingEvents.push_back({ PendingType::CollisionExit, collisionInfo });
 			}
 		}
@@ -57,6 +74,11 @@ namespace PrPhysics {
 			for (PxU32 i = 0; i < count; ++i)
 			{
 				const physx::PxTriggerPair& pair = pairs[i];
+
+				// Removed shapes are reported with a touch lost event, their actor may already be released
+				if (pair.flags & (PxTriggerPairFlag::eREMOVED_SHAPE_TRIGGER | PxTriggerPairFlag::eREMOVED_SHAPE_OTHER))
+					continue;
+
 				physx::PxActor* actorA = pair.triggerActor;
 				physx::PxActor* actorB = pair.otherActor;
 

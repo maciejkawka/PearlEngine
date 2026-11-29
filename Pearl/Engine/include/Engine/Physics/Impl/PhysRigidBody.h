@@ -17,6 +17,10 @@ namespace PrPhysics {
 		PhysRigidBodyStatic(physx::PxRigidStatic* p_rigidStatic);
 		virtual ~PhysRigidBodyStatic();
 
+		// Owns the native PhysX actor - copying would release it twice
+		PhysRigidBodyStatic(const PhysRigidBodyStatic&) = delete;
+		PhysRigidBodyStatic& operator=(const PhysRigidBodyStatic&) = delete;
+
 		void* GetNativePtr() override;
 		void  ReleaseNativePtr() override;
 
@@ -56,8 +60,12 @@ namespace PrPhysics {
 		PhysRigidBodyDynamic(physx::PxRigidDynamic* p_rigidDynamic);
 		virtual ~PhysRigidBodyDynamic();
 
+		// Owns the native PhysX actor - copying would release it twice
+		PhysRigidBodyDynamic(const PhysRigidBodyDynamic&) = delete;
+		PhysRigidBodyDynamic& operator=(const PhysRigidBodyDynamic&) = delete;
+
 		void             SetCMassLocalPose(const Transform& p_transform) override;
-		const Transform& GetCMassLocalPose() const override;
+		Transform        GetCMassLocalPose() const override;
 
 		void  SetMass(float p_mass) override;
 		float GetMass() const override;
