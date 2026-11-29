@@ -141,7 +141,15 @@ bool PhysicsSystem::AddActor(IActorPtr p_actor)
 
 void PhysicsSystem::RemoveActor(IActorPtr p_actor, bool p_wakeOnLastTouch /*= true*/)
 {
-	s_scene->removeActor(*static_cast<PxActor*>(p_actor->GetNativePtr()), p_wakeOnLastTouch);
+	if (!p_actor)
+		return;
+
+	// Actors that never reached the scene (or were already removed) would trigger a PhysX error
+	PxActor* pxActor = static_cast<PxActor*>(p_actor->GetNativePtr());
+	if (!pxActor || pxActor->getScene() != s_scene)
+		return;
+
+	s_scene->removeActor(*pxActor, p_wakeOnLastTouch);
 }
 
 void PhysicsSystem::SetGravity(const PrCore::Math::vec3& p_gravity)

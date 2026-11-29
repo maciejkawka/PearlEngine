@@ -48,6 +48,15 @@ namespace PrCore {
 	}
 
 	template<class System>
+	System* SystemManager::GetSystem()
+	{
+		static_assert(std::is_base_of<BaseSystem, System>::value, "System must expand PrCore::BaseSystem");
+
+		auto systemID = GetSystemID<System>();
+		return static_cast<System*>(m_systems[systemID]);
+	}
+
+	template<class System>
 	void SystemManager::SetActiveSystem(bool p_isActive)
 	{
 		static_assert(std::is_base_of<BaseSystem, System>::value, "System must expand PrCore::BaseSystem");

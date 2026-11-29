@@ -8,6 +8,7 @@ namespace PrCore {
 	class RigidBodyDynamicComponent;
 	class RigidBodyStaticComponent;
 
+	// Bridges the ECS with the physics scene. Owns actor creation and removal for rigid body components,
 	class PhysicsUpdateSystem : public BaseSystem {
 	public:
 		PhysicsUpdateSystem();
@@ -19,31 +20,21 @@ namespace PrCore {
 		virtual void OnSerialize(Utils::JSON::json& p_serialized) override {}
 		virtual void OnDeserialize(const Utils::JSON::json& p_deserialized) override {}
 
+		// Removes actors of rigid body components removed since the last call from the physics scene.
+		void FlushRemovedActors();
+
 		void OnComponentDynamicCreated(const ComponentAddedEvent<RigidBodyDynamicComponent>& p_event);
 		void OnComponentStaticCreated(const ComponentAddedEvent<RigidBodyStaticComponent>& p_event);
-
-	private:
-		PrPhysics::PhysicsSystem*         m_physics;
-
-		std::vector<PrPhysics::IActorPtr> m_createdActors;
-	};
-
-	class PhysicsCleanupSyatem : public BaseSystem {
-	public:
-		PhysicsCleanupSyatem();
-		virtual ~PhysicsCleanupSyatem() override;
-
-		void OnCreate() override;
-		void OnUpdate(float p_dt) override;
-
-		virtual void OnSerialize(Utils::JSON::json& p_serialized) override {}
-		virtual void OnDeserialize(const Utils::JSON::json& p_deserialized) override {}
 
 		void OnComponentDynamicRemoved(const ComponentRemovedEvent<RigidBodyDynamicComponent>& p_event);
 		void OnComponentStaticRemoved(const ComponentRemovedEvent<RigidBodyStaticComponent>& p_event);
 
 	private:
+		void QueueRemoval(const PrPhysics::IActorPtr& p_actor);
+
 		PrPhysics::PhysicsSystem*         m_physics;
+
+		std::vector<PrPhysics::IActorPtr> m_createdActors;
 		std::vector<PrPhysics::IActorPtr> m_removedActors;
 	};
 }

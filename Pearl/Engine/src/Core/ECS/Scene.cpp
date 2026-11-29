@@ -158,7 +158,8 @@ void Scene::PhysicsUpdate(float p_dt) const
 
 void Scene::PhysicsCleanup(float p_dt) const
 {
-	m_systemManager->UpdateSystem<PhysicsCleanupSyatem>(p_dt);
+	if (auto physicsSystem = m_systemManager->GetSystem<PhysicsUpdateSystem>())
+		physicsSystem->FlushRemovedActors();
 }
 
 size_t Scene::GetEntitiesCount() const

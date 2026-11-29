@@ -16,12 +16,12 @@ PhysicsUpdateSystem::PhysicsUpdateSystem()
 
 void PhysicsUpdateSystem::OnUpdate(float p_dt)
 {
-	// Update Physics Scene
-	{
-		for (auto& actor : m_createdActors)
-			m_physics->AddActor(actor);
-		m_createdActors.clear();
-	}
+	// Update Physics Scene - removals first, so a removed actor is never simulated in this step
+	FlushRemovedActors();
+
+	for (auto& actor : m_createdActors)
+		m_physics->AddActor(actor);
+	m_createdActors.clear();
 
 	m_entityViewer.MT_EntitesWithComponents<TransformComponent, RigidBodyStaticComponent>([](Entity entity, auto transform, auto rigidStatic) {
 
@@ -67,6 +67,43 @@ void PhysicsUpdateSystem::OnCreate()
 	auto events = PrSystems::Get<EventManager>();
 	events->Subscribe<&PhysicsUpdateSystem::OnComponentDynamicCreated>(this);
 	events->Subscribe<&PhysicsUpdateSystem::OnComponentStaticCreated>(this);
+	events->Subscribe<&PhysicsUpdateSystem::OnComponentDynamicRemoved>(this);
+	events->Subscribe<&PhysicsUpdateSystem::OnComponentStaticRemoved>(this);
+}
+
+void PhysicsUpdateSystem::FlushRemovedActors()
+{
+	for (auto& actor : m_removedActors)
+		m_physics->RemoveActor(actor);
+
+	// Dropping the last reference releases the native actor
+	m_removedActors.clear();
+}
+
+void PhysicsUpdateSystem::QueueRemoval(const PrPhysics::IActorPtr& p_actor)
+{
+	if (!p_actor)
+		return;
+
+	// Component added and removed before the next step: the actor never reached the scene, just forget it
+	auto createdIt = std::find(m_createdActors.begin(), m_createdActors.end(), p_actor);
+	if (createdIt != m_createdActors.end())
+	{
+		m_createdActors.erase(createdIt);
+		return;
+	}
+
+	m_removedActors.push_back(p_actor);
+}
+
+void PhysicsUpdateSystem::OnComponentDynamicRemoved(const ComponentRemovedEvent<RigidBodyDynamicComponent>& p_event)
+{
+	QueueRemoval(p_event.component->rigidBody);
+}
+
+void PhysicsUpdateSystem::OnComponentStaticRemoved(const ComponentRemovedEvent<RigidBodyStaticComponent>& p_event)
+{
+	QueueRemoval(p_event.component->rigidBody);
 }
 
 void PhysicsUpdateSystem::OnComponentDynamicCreated(const ComponentAddedEvent<RigidBodyDynamicComponent>& p_event)
@@ -99,43 +136,4 @@ void PhysicsUpdateSystem::OnComponentStaticCreated(const ComponentAddedEvent<Rig
 
 	component->rigidBody->SetEntity(p_event.entity);
 	m_createdActors.push_back(component->rigidBody);
-}
-
-PhysicsCleanupSyatem::PhysicsCleanupSyatem()
-{
-	m_physics = PrSystems::Get<PrPhysics::PhysicsSystem>();
-}
-
-PhysicsCleanupSyatem::~PhysicsCleanupSyatem()
-{
-	PrSystems::Get<EventManager>()->UnsubscribeAll(this);
-}
-
-void PhysicsCleanupSyatem::OnCreate()
-{
-	m_updateGroup = (uint8_t)UpdateGroupType::Custom;
-
-	auto events = PrSystems::Get<EventManager>();
-	events->Subscribe<&PhysicsCleanupSyatem::OnComponentDynamicRemoved>(this);
-	events->Subscribe<&PhysicsCleanupSyatem::OnComponentStaticRemoved>(this);
-}
-
-void PhysicsCleanupSyatem::OnUpdate(float p_dt)
-{
-	for (auto& actor : m_removedActors)
-	{
-		m_physics->RemoveActor(actor);
-	}
-
-	m_removedActors.clear();
-}
-
-void PhysicsCleanupSyatem::OnComponentStaticRemoved(const ComponentRemovedEvent<RigidBodyStaticComponent>& p_event)
-{
-	m_removedActors.push_back(p_event.component->rigidBody);
-}
-
-void PhysicsCleanupSyatem::OnComponentDynamicRemoved(const ComponentRemovedEvent<RigidBodyDynamicComponent>& p_event)
-{
-	m_removedActors.push_back(p_event.component->rigidBody);
 }

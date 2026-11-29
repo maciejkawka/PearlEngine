@@ -37,6 +37,10 @@ namespace PrCore {
 		template<class System>
 		void UpdateSystem(float p_dt);
 
+		// Returns nullptr when the system is not registered
+		template<class System>
+		System* GetSystem();
+
 		template<class System>
 		void SetActiveSystem(bool p_isActive);
 
